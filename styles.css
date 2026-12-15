@@ -5,14 +5,14 @@
  */
 
 :root {
-  --oxblood: #2a0e14;
-  --raised: #3a1520;
-  --high: #4a1d29;
-  --amber: #f3a73b;
-  --amber-strong: #ffbd5c;
-  --paper: #f6eee3;
-  --rosewood: #c9a9a6;
-  --line: rgba(201, 169, 166, 0.2);
+  --bg: #121212;
+  --surface: #1f1f1f;
+  --surface-high: #2a2a2a;
+  --accent: #1ed760; /* Spotify Green, as in Spotify's own green logo file */
+  --accent-strong: #4bdf80;
+  --text: #ffffff;
+  --text-subdued: #b3b3b3;
+  --line: rgba(255, 255, 255, 0.1);
   --font: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --gutter: 16px;
   --max: 1200px;
@@ -38,7 +38,7 @@
 }
 
 html {
-  background: var(--oxblood);
+  background: var(--bg);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -47,8 +47,8 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--oxblood);
-  color: var(--paper);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font);
   font-size: 1rem;
   line-height: 1.5;
@@ -78,25 +78,25 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--text);
   outline-offset: 3px;
   border-radius: 4px;
 }
 
 ::selection {
-  background: var(--amber);
-  color: var(--oxblood);
+  background: var(--accent);
+  color: var(--bg);
 }
 
 code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.9em;
-  color: var(--amber-strong);
+  color: var(--accent-strong);
 }
 
 mark {
-  background: rgba(243, 167, 59, 0.3);
-  color: var(--paper);
+  background: rgba(30, 215, 96, 0.3);
+  color: var(--text);
   border-radius: 3px;
   padding: 0 1px;
   -webkit-box-decoration-break: clone;
@@ -123,8 +123,8 @@ mark {
   padding: 10px 14px;
   border: 0;
   border-radius: 10px;
-  background: var(--paper);
-  color: var(--oxblood);
+  background: var(--text);
+  color: var(--bg);
   font-weight: 700;
   transform: translateY(-200%);
 }
@@ -168,7 +168,7 @@ mark {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--paper);
+  color: var(--text);
   text-decoration: none;
   font-stretch: 62%;
   font-weight: 800;
@@ -180,7 +180,7 @@ mark {
 .wordmark .bang {
   width: 8px;
   height: 22px;
-  fill: var(--amber);
+  fill: var(--text); /* White, not green: Spotify's guidelines keep Spotify Green out of other apps' logos. */
 }
 
 .topnav,
@@ -193,12 +193,12 @@ mark {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
-  background: rgba(42, 14, 20, 0.96);
+  background: rgba(0, 0, 0, 0.96);
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .tabbar {
-    background: rgba(42, 14, 20, 0.84);
+    background: rgba(0, 0, 0, 0.84);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
   }
@@ -210,7 +210,7 @@ mark {
   align-items: center;
   gap: 2px;
   padding: 8px 4px 7px;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   text-decoration: none;
   font-size: 0.75rem;
   font-weight: 600;
@@ -223,7 +223,7 @@ mark {
 }
 
 .tabbar a[aria-current] {
-  color: var(--amber);
+  color: var(--text);
 }
 
 @media (min-width: 900px) {
@@ -232,12 +232,12 @@ mark {
     top: 0;
     z-index: 15;
     border-bottom: 1px solid var(--line);
-    background: rgba(42, 14, 20, 0.96);
+    background: rgba(0, 0, 0, 0.96);
   }
 
   @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     .masthead {
-      background: rgba(42, 14, 20, 0.84);
+      background: rgba(0, 0, 0, 0.84);
       -webkit-backdrop-filter: blur(16px);
       backdrop-filter: blur(16px);
     }
@@ -251,20 +251,20 @@ mark {
   .topnav a {
     padding: 8px 12px;
     border-radius: 10px;
-    color: var(--rosewood);
+    color: var(--text-subdued);
     text-decoration: none;
     font-weight: 600;
   }
 
   .topnav a:hover {
-    color: var(--paper);
-    background: var(--raised);
+    color: var(--text);
+    background: var(--surface);
   }
 
   .topnav a[aria-current] {
-    color: var(--paper);
+    color: var(--text);
     text-decoration: underline;
-    text-decoration-color: var(--amber);
+    text-decoration-color: var(--accent);
     text-decoration-thickness: 2px;
     text-underline-offset: 0.45em;
   }
@@ -283,7 +283,7 @@ mark {
     width: 20px;
     height: 20px;
     transform: translateY(-50%);
-    color: var(--rosewood);
+    color: var(--text-subdued);
     pointer-events: none;
   }
 
@@ -291,19 +291,19 @@ mark {
     width: 100%;
     height: 42px;
     padding: 0 40px;
-    border: 1px solid var(--high);
+    border: 1px solid var(--surface-high);
     border-radius: 12px;
-    background: var(--raised);
+    background: var(--surface);
     font-size: 0.9375rem;
   }
 
   .topsearch input::placeholder {
-    color: var(--rosewood);
+    color: var(--text-subdued);
   }
 
   .topsearch input:focus {
     outline: none;
-    border-color: var(--amber);
+    border-color: var(--text);
   }
 
   .topsearch kbd {
@@ -313,9 +313,9 @@ mark {
     min-width: 22px;
     padding: 1px 6px;
     transform: translateY(-50%);
-    border: 1px solid var(--high);
+    border: 1px solid var(--surface-high);
     border-radius: 6px;
-    color: var(--rosewood);
+    color: var(--text-subdued);
     font: inherit;
     font-size: 0.75rem;
     text-align: center;
@@ -350,27 +350,27 @@ mark {
 .demo {
   margin: 12px 0 0;
   padding: 12px 16px;
-  border: 1px solid rgba(243, 167, 59, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
-  background: rgba(243, 167, 59, 0.1);
+  background: rgba(255, 255, 255, 0.05);
   font-size: 0.9375rem;
 }
 
 .kicker {
   margin: 0 0 12px;
-  color: var(--amber);
+  color: var(--accent);
   font-weight: 600;
   font-size: 0.9375rem;
 }
 
 .meta {
   margin: 14px 0 0;
-  color: var(--rosewood);
+  color: var(--text-subdued);
 }
 
 .note {
   margin: 4px 0 0;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.8125rem;
 }
 
@@ -382,12 +382,12 @@ mark {
 
 .empty {
   padding: 24px 0;
-  color: var(--rosewood);
+  color: var(--text-subdued);
 }
 
 .empty__title {
   margin: 0 0 4px;
-  color: var(--paper);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -410,13 +410,13 @@ mark {
   margin: 12px 0 4px -6px;
   padding: 6px 8px 6px 2px;
   border-radius: 8px;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   text-decoration: none;
   font-weight: 600;
 }
 
 .back:hover {
-  color: var(--paper);
+  color: var(--text);
 }
 
 .back svg {
@@ -454,22 +454,22 @@ mark {
 }
 
 .btn--primary {
-  background: var(--amber);
-  color: var(--oxblood);
+  background: var(--accent);
+  color: var(--bg);
 }
 
 .btn--primary:hover {
-  background: var(--amber-strong);
+  background: var(--accent-strong);
 }
 
 .btn--ghost {
-  border-color: rgba(201, 169, 166, 0.5);
+  border-color: rgba(255, 255, 255, 0.45);
   background: transparent;
-  color: var(--paper);
+  color: var(--text);
 }
 
 .btn--ghost:hover {
-  border-color: var(--paper);
+  border-color: var(--text);
 }
 
 .btn .i-pause,
@@ -484,12 +484,12 @@ mark {
 .more {
   display: inline-block;
   margin-top: 14px;
-  color: var(--amber);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .more:hover {
-  color: var(--amber-strong);
+  color: var(--accent-strong);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -513,14 +513,14 @@ mark {
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--art-radius);
-  background: var(--raised);
+  background: var(--surface);
 }
 
 .mosaic--empty {
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   border-radius: var(--art-radius);
-  background: var(--raised);
+  background: var(--surface);
 }
 
 /* An empty list gets a record instead of covers. */
@@ -529,14 +529,14 @@ mark {
   aspect-ratio: 1;
   border-radius: 50%;
   background:
-    radial-gradient(circle, var(--amber) 0 13%, var(--oxblood) 13.5% 15.5%, transparent 16%),
-    repeating-radial-gradient(circle, #1d0a0e 0 2px, #26101a 2px 4px);
+    radial-gradient(circle, var(--text-subdued) 0 13%, var(--bg) 13.5% 15.5%, transparent 16%),
+    repeating-radial-gradient(circle, #0d0d0d 0 2px, #1c1c1c 2px 4px);
 }
 
 .art-none {
   display: block;
   border-radius: var(--art-radius);
-  background: radial-gradient(circle, var(--high) 0 18%, var(--raised) 19%);
+  background: radial-gradient(circle, var(--surface-high) 0 18%, var(--surface) 19%);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -572,14 +572,14 @@ mark {
 
 @media (hover: hover) {
   .track:hover {
-    background: var(--raised);
+    background: var(--surface);
   }
 }
 
 .track__pos {
   grid-area: pos;
   padding-top: 1px;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -606,13 +606,13 @@ mark {
 }
 
 .track.is-current .track__title {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .track__by,
 .track__context {
   margin: 2px 0 0;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -625,12 +625,12 @@ mark {
 
 .track__by a:hover,
 .track__context a:hover {
-  color: var(--paper);
+  color: var(--text);
   text-decoration: underline;
 }
 
 .track__context a {
-  color: var(--paper);
+  color: var(--text);
 }
 
 .track__album {
@@ -643,7 +643,7 @@ mark {
   flex-wrap: wrap;
   gap: 2px 14px;
   margin-top: 5px;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.8125rem;
 }
 
@@ -652,12 +652,12 @@ mark {
 }
 
 .ext {
-  color: var(--rosewood);
-  text-decoration-color: rgba(201, 169, 166, 0.45);
+  color: var(--text-subdued);
+  text-decoration-color: rgba(179, 179, 179, 0.45);
 }
 
 .ext:hover {
-  color: var(--paper);
+  color: var(--text);
   text-decoration-color: currentColor;
 }
 
@@ -668,8 +668,8 @@ mark {
   height: 16px;
   margin-left: 4px;
   border-radius: 3px;
-  background: var(--rosewood);
-  color: var(--oxblood);
+  background: var(--text-subdued);
+  color: var(--bg);
   font-size: 0.625rem;
   font-weight: 800;
   line-height: 1;
@@ -717,7 +717,7 @@ mark {
     display: block;
     grid-area: album;
     margin: 0;
-    color: var(--rosewood);
+    color: var(--text-subdued);
     font-size: 0.875rem;
     overflow-wrap: anywhere;
   }
@@ -732,16 +732,16 @@ mark {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1.5px solid rgba(243, 167, 59, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
   border-radius: 50%;
   background: transparent;
-  color: var(--amber);
+  color: var(--text);
   cursor: pointer;
 }
 
 .play:hover {
-  border-color: var(--amber);
-  background: rgba(243, 167, 59, 0.12);
+  border-color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .play > * {
@@ -759,9 +759,9 @@ mark {
 }
 
 .play.is-current {
-  border-color: var(--amber);
-  background: var(--amber);
-  color: var(--oxblood);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
 }
 
 .play.is-playing .i-play {
@@ -841,7 +841,7 @@ mark {
 }
 
 .hero__title a:hover {
-  color: var(--amber-strong);
+  color: var(--accent-strong);
 }
 
 .hero__art {
@@ -875,8 +875,8 @@ mark {
   z-index: 3;
   margin: 0;
   padding: 18px 0 10px;
-  background: var(--oxblood);
-  color: var(--rosewood);
+  background: var(--bg);
+  color: var(--text-subdued);
   font-stretch: 62%;
   font-weight: 800;
   font-size: 2.5rem;
@@ -910,7 +910,7 @@ mark {
 
 .sleeve:hover .sleeve__name {
   text-decoration: underline;
-  text-decoration-color: var(--amber);
+  text-decoration-color: var(--accent);
   text-decoration-thickness: 2px;
 }
 
@@ -920,12 +920,12 @@ mark {
   align-items: baseline;
   gap: 8px;
   margin-top: 5px;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
 }
 
 .sleeve__no {
-  color: var(--amber);
+  color: var(--accent);
   font-stretch: 62%;
   font-weight: 800;
   font-size: 1.25rem;
@@ -934,7 +934,7 @@ mark {
 
 .sleeve__count {
   display: block;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
 }
 
@@ -1020,12 +1020,12 @@ mark {
   min-width: 0;
   padding: 14px 16px;
   border-radius: 12px;
-  background: var(--raised);
+  background: var(--surface);
   text-decoration: none;
 }
 
 .pager__link:hover {
-  background: var(--high);
+  background: var(--surface-high);
 }
 
 .pager__next {
@@ -1034,7 +1034,7 @@ mark {
 }
 
 .pager__label {
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.8125rem;
 }
 
@@ -1075,7 +1075,7 @@ mark {
   margin: 0 calc(var(--gutter) * -1);
   padding: 8px var(--gutter);
   overflow-x: auto;
-  background: var(--oxblood);
+  background: var(--bg);
   scrollbar-width: none;
 }
 
@@ -1090,8 +1090,8 @@ mark {
   padding: 0 8px;
   border: 0;
   border-radius: 10px;
-  background: var(--raised);
-  color: var(--paper);
+  background: var(--surface);
+  color: var(--text);
   font-stretch: 75%;
   font-weight: 700;
   font-size: 1.0625rem;
@@ -1099,8 +1099,8 @@ mark {
 }
 
 .letters button:hover {
-  background: var(--high);
-  color: var(--amber);
+  background: var(--surface-high);
+  color: var(--accent);
 }
 
 .letter-group {
@@ -1109,7 +1109,7 @@ mark {
 
 .letter-group__title {
   margin: 28px 0 4px;
-  color: var(--amber);
+  color: var(--accent);
   font-stretch: 62%;
   font-weight: 800;
   font-size: 3rem;
@@ -1146,12 +1146,12 @@ mark {
 }
 
 .artist-list a:hover .artist-list__name {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .artist-list__count {
   flex: none;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
@@ -1217,11 +1217,11 @@ mark {
 }
 
 .appearances__title a:hover {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .appearances__date {
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-stretch: 100%;
   font-weight: 400;
   font-size: 0.875rem;
@@ -1247,7 +1247,7 @@ mark {
   width: 22px;
   height: 22px;
   transform: translateY(-50%);
-  color: var(--rosewood);
+  color: var(--text-subdued);
   pointer-events: none;
 }
 
@@ -1255,19 +1255,19 @@ mark {
   width: 100%;
   height: 56px;
   padding: 0 16px 0 50px;
-  border: 1.5px solid var(--high);
+  border: 1.5px solid var(--surface-high);
   border-radius: 16px;
-  background: var(--raised);
+  background: var(--surface);
   font-size: 1.0625rem;
 }
 
 .search-field input::placeholder {
-  color: var(--rosewood);
+  color: var(--text-subdued);
 }
 
 .search-field input:focus {
   outline: none;
-  border-color: var(--amber);
+  border-color: var(--text);
 }
 
 @media (min-width: 900px) {
@@ -1278,7 +1278,7 @@ mark {
 
 .hint {
   margin: 20px 0;
-  color: var(--rosewood);
+  color: var(--text-subdued);
 }
 
 .results__title {
@@ -1292,7 +1292,7 @@ mark {
 }
 
 .results__count {
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-stretch: 100%;
   font-weight: 500;
   font-size: 1rem;
@@ -1313,7 +1313,7 @@ mark {
 }
 
 .meetup-list a:hover .meetup-list__name {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .meetup-list__name {
@@ -1325,7 +1325,7 @@ mark {
 
 .meetup-list__date,
 .meetup-list__description {
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
 }
 
@@ -1359,11 +1359,11 @@ mark {
 }
 
 .prose a {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .prose a:hover {
-  color: var(--amber-strong);
+  color: var(--accent-strong);
 }
 
 .notice {
@@ -1374,7 +1374,7 @@ mark {
   margin-top: 80px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
-  color: var(--rosewood);
+  color: var(--text-subdued);
   font-size: 0.875rem;
 }
 
@@ -1400,7 +1400,7 @@ mark {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--paper);
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
@@ -1426,7 +1426,7 @@ mark {
   margin: 0 8px 8px;
   padding: 8px;
   border-radius: 16px;
-  background: var(--raised);
+  background: var(--surface);
   box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.35);
 }
 
@@ -1456,7 +1456,7 @@ mark {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--rosewood);
+  color: var(--text-subdued);
   cursor: pointer;
 }
 
@@ -1466,8 +1466,8 @@ mark {
 }
 
 .player__close:hover {
-  background: var(--high);
-  color: var(--paper);
+  background: var(--surface-high);
+  color: var(--text);
 }
 
 @media (max-width: 359px) {
@@ -1498,8 +1498,8 @@ mark {
   max-width: min(92vw, 460px);
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--paper);
-  color: var(--oxblood);
+  background: var(--text);
+  color: var(--bg);
   font-weight: 600;
   font-size: 0.9375rem;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
