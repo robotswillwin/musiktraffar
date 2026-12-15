@@ -1,5 +1,5 @@
 {
-  "clientId": "",
+  "clientId": "c7628a57c5034a53bdbd8b9a9aaadad8",
   "redirectUri": "http://127.0.0.1:8888/callback",
   "prefix": "!",
   "output": "data/musiktraffar.js"
