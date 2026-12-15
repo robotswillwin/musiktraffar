@@ -1,0 +1,5 @@
+# The saved Spotify login. Treat it like a password.
+.spotify-token.json
+
+node_modules/
+.DS_Store
