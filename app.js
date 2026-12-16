@@ -39,6 +39,7 @@
       searchShort: "Sök",
       songs: (n) => `${n} ${n === 1 ? "låt" : "låtar"}`,
       artistsN: (n) => `${n} ${n === 1 ? "artist" : "artister"}`,
+      albumsN: (n) => `${n} album`,
       meetupsN: (n) => `${n} ${n === 1 ? "träff" : "träffar"}`,
       meetupWord: "Träff",
       latestNo: (n) => `Träff ${n}, den senaste`,
@@ -69,7 +70,17 @@
       at: "på",
       artistsTitle: "Artister",
       artistsIntro: (artists, meetups) => `${artists} från ${meetups}.`,
+      artistsByYearTitle: "Artister efter utgivningsår",
+      artistsByYearNote: "En artist med låtar från flera år står under vart och ett av dem. Året kommer från albumet på Spotify.",
+      orderLabel: "Sortera artisterna",
+      orderName: "A–Ö",
+      orderYear: "Utgivningsår",
+      albumsIntro: (albums, meetups) => `${albums} från ${meetups}.`,
+      viewLabel: "Visa som",
+      viewList: "Lista",
+      viewAlbums: "Album",
       letters: "Hoppa till bokstav",
+      yearJump: "Hoppa till år",
       songsAt: (songs, meetups) => `${songs} på ${meetups}.`,
       yearsTitle: "Utgivningsår",
       yearsIntro: (songs, from, to) => (from === to ? `${songs}, utgivna ${from}.` : `${songs}, utgivna mellan ${from} och ${to}.`),
@@ -157,6 +168,7 @@
       searchShort: "Search",
       songs: (n) => `${n} ${n === 1 ? "song" : "songs"}`,
       artistsN: (n) => `${n} ${n === 1 ? "artist" : "artists"}`,
+      albumsN: (n) => `${n} ${n === 1 ? "album" : "albums"}`,
       meetupsN: (n) => `${n} ${n === 1 ? "meetup" : "meetups"}`,
       meetupWord: "Meetup",
       latestNo: (n) => `Meetup ${n}, the latest`,
@@ -187,7 +199,17 @@
       at: "at",
       artistsTitle: "Artists",
       artistsIntro: (artists, meetups) => `${artists} from ${meetups}.`,
+      artistsByYearTitle: "Artists by release year",
+      artistsByYearNote: "An artist with songs from several years is listed under each of them. The year comes from the album on Spotify.",
+      orderLabel: "Sort the artists",
+      orderName: "A–Z",
+      orderYear: "Release year",
+      albumsIntro: (albums, meetups) => `${albums} from ${meetups}.`,
+      viewLabel: "Show as",
+      viewList: "List",
+      viewAlbums: "Albums",
       letters: "Jump to letter",
+      yearJump: "Jump to year",
       songsAt: (songs, meetups) => `${songs} at ${meetups}.`,
       yearsTitle: "Release years",
       yearsIntro: (songs, from, to) => (from === to ? `${songs}, released in ${from}.` : `${songs}, released between ${from} and ${to}.`),
@@ -510,6 +532,41 @@
       a.hay = fold(a.name);
     }
 
+    // The artists by the release years of their songs: an artist is under every year they have
+    // songs from, in name order. The newest year comes first and songs without a year last.
+    const artistsInYear = new Map();
+    for (const a of artistList) {
+      const counts = new Map();
+      for (const ap of a.appearances) {
+        const year = releaseYear(ap.track);
+        counts.set(year, (counts.get(year) || 0) + 1);
+      }
+      for (const [year, songs] of counts) {
+        if (!artistsInYear.has(year)) artistsInYear.set(year, []);
+        artistsInYear.get(year).push({ artist: a, songs });
+      }
+    }
+    const artistYears = [...artistsInYear]
+      .map(([year, entries]) => ({ year, entries }))
+      .sort((a, b) => (b.year || "0000").localeCompare(a.year || "0000"));
+
+    // The albums of the songs, each once, with the artists who lead their songs on it, in the
+    // order of the first artist's name.
+    const albumByKey = new Map();
+    for (const m of chronological) {
+      for (const t of m.tracks) {
+        if (t.type === "episode" || !t.album || !t.album.name || !t.links.length) continue;
+        const lead = artists.get(t.links[0].key);
+        const key = t.album.id ? String(t.album.id) : `n:${fold(t.album.name)}|${t.links[0].key}`;
+        if (!albumByKey.has(key)) albumByKey.set(key, { key, name: String(t.album.name), images: t.album.images, year: releaseYear(t), artists: [] });
+        const album = albumByKey.get(key);
+        if (lead && !album.artists.includes(lead)) album.artists.push(lead);
+      }
+    }
+    const albums = [...albumByKey.values()]
+      .filter((album) => album.artists.length)
+      .sort((x, y) => collator.compare(x.artists[0].name, y.artists[0].name) || collator.compare(x.name, y.name));
+
     // Genres and countries from MusicBrainz, which the sync stores by Spotify artist id.
     const info = raw.artistInfo && typeof raw.artistInfo === "object" ? raw.artistInfo : {};
     for (const a of artistList) {
@@ -650,6 +707,8 @@
       byId: new Map(meetups.map((m) => [m.id, m])),
       artists: artistList,
       artistByKey: new Map(artistList.map((a) => [a.key, a])),
+      artistYears,
+      albums,
       songs,
       songCount,
       years,
@@ -677,7 +736,6 @@
 
   const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
   const ICON = {
-    bang: '<svg class="bang" viewBox="0 0 10 28" aria-hidden="true"><rect x="0.5" width="9" height="18.5" rx="2.5"/><circle cx="5" cy="24" r="4"/></svg>',
     play: '<svg class="i i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.6-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z" fill="currentColor"/></svg>',
     pause: '<svg class="i i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.6" height="13" rx="1" fill="currentColor"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1" fill="currentColor"/></svg>',
     bars: '<span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>',
@@ -691,6 +749,8 @@
 
   const hrefMeetup = (m) => `#/traff/${encodeURIComponent(m.id)}`;
   const hrefArtist = (a) => `#/artist/${encodeURIComponent(a.key)}`;
+  /** The artist index: by name or by release year ("year"), as a list or as album covers ("album"). */
+  const hrefArtists = (order, view) => `#/artister${order === "year" ? "/ar" : ""}${view === "album" ? "?vy=album" : ""}`;
   const hrefYear = (y) => `#/ar/${encodeURIComponent(y.key)}`;
   const hrefGenre = (g) => `#/genre/${encodeURIComponent(g.key)}`;
   const hrefCountry = (c) => `#/land/${encodeURIComponent(c.key)}`;
@@ -823,7 +883,7 @@
 
   function viewHome() {
     const latest = model.newestFirst.find((m) => m.date && m.tracks.length) || model.newestFirst.find((m) => m.tracks.length);
-    let html = `<h1 class="visually-hidden">${SITE}</h1>${demoBanner()}${dashboard()}`;
+    let html = `<h1 class="visually-hidden">${SITE}</h1>${demoBanner()}`;
     if (latest) {
       const shown = latest.tracks.slice(0, HERO_TRACKS);
       html += `<section class="hero" aria-labelledby="hero-title">
@@ -920,35 +980,94 @@
     return "#";
   }
 
-  function viewArtists() {
+  /** The artists under their first letters, each with all their songs. */
+  function artistsByLetter() {
     const groups = new Map();
     for (const a of model.artists) {
       const letter = letterOf(a.name);
       if (!groups.has(letter)) groups.set(letter, []);
-      groups.get(letter).push(a);
+      groups.get(letter).push({ artist: a, songs: a.songs });
     }
-    const list = [...groups].map(([letter, artists], i) => ({ letter, artists, id: `letter-${i}` }));
+    return [...groups].map(([label, entries], i) => ({ label, entries, id: `letter-${i}` }));
+  }
+
+  /** The artists under the release years of their songs, each with the songs from that year. */
+  function artistsByYear() {
+    return model.artistYears.map((y, i) => ({ label: y.year || T.unknownYear, entries: y.entries, id: `year-${i}` }));
+  }
+
+  /** The albums under the first letters of their first artists' names. */
+  function albumsByLetter() {
+    const groups = new Map();
+    for (const album of model.albums) {
+      const letter = letterOf(album.artists[0].name);
+      if (!groups.has(letter)) groups.set(letter, []);
+      groups.get(letter).push(album);
+    }
+    return [...groups].map(([label, entries], i) => ({ label, entries, id: `letter-${i}` }));
+  }
+
+  /** The albums under the years they came out: the newest year first and an unknown year last. */
+  function albumsByYear() {
+    const groups = new Map();
+    for (const album of model.albums) {
+      if (!groups.has(album.year)) groups.set(album.year, []);
+      groups.get(album.year).push(album);
+    }
+    return [...groups]
+      .sort(([a], [b]) => (b || "0000").localeCompare(a || "0000"))
+      .map(([year, entries], i) => ({ label: year || T.unknownYear, entries, id: `year-${i}` }));
+  }
+
+  /** An album as its cover, its name and its artists. It leads to the first artist's page. */
+  function albumCard(album) {
+    return `<li><a class="album-card" href="${hrefArtist(album.artists[0])}">${art(album.images, 150, "album-card__art")}<span class="album-card__name">${esc(
+      album.name
+    )}</span><span class="album-card__by">${esc(album.artists.map((a) => a.name).join(", "))}</span></a></li>`;
+  }
+
+  /**
+   * The artist index: by name or by release year, as a list of artists or as album covers. The
+   * jump row, then one group per letter or year.
+   */
+  function viewArtists(order, view) {
+    const byYear = order === "year";
+    const asAlbums = view === "album";
+    const list = asAlbums ? (byYear ? albumsByYear() : albumsByLetter()) : byYear ? artistsByYear() : artistsByLetter();
+    const choice = (href, label, current) => `<a href="${href}"${current ? ' aria-current="page"' : ""}>${esc(label)}</a>`;
+    const intro = asAlbums
+      ? T.albumsIntro(T.albumsN(model.albums.length), T.meetupsN(model.meetups.length))
+      : T.artistsIntro(T.artistsN(model.artists.length), T.meetupsN(model.meetups.length));
     const html = `${demoBanner()}<header class="page-head">
         <h1 class="display page-title">${esc(T.artistsTitle)}</h1>
-        <p class="meta">${esc(T.artistsIntro(T.artistsN(model.artists.length), T.meetupsN(model.meetups.length)))}</p>
+        <p class="meta">${esc(intro)}</p>
+        ${byYear && !asAlbums ? `<p class="note">${esc(T.artistsByYearNote)}</p>` : ""}
       </header>
-      <nav class="letters" aria-label="${esc(T.letters)}">${list
-        .map((g) => `<button type="button" data-letter="${g.id}">${esc(g.letter)}</button>`)
+      <div class="view-options">
+        <nav class="choice" aria-label="${esc(T.orderLabel)}">${choice(hrefArtists("name", view), T.orderName, !byYear)}${choice(hrefArtists("year", view), T.orderYear, byYear)}</nav>
+        <nav class="choice" aria-label="${esc(T.viewLabel)}">${choice(hrefArtists(order, "list"), T.viewList, !asAlbums)}${choice(hrefArtists(order, "album"), T.viewAlbums, asAlbums)}</nav>
+      </div>
+      <nav class="letters${byYear ? " letters--years" : ""}" aria-label="${esc(byYear ? T.yearJump : T.letters)}">${list
+        .map((g) => `<button type="button" data-jump="${g.id}">${esc(g.label)}</button>`)
         .join("")}</nav>
-      <div class="letter-groups">${list
+      <div class="letter-groups${asAlbums ? " letter-groups--albums" : ""}">${list
         .map(
           (g) => `<section class="letter-group" id="${g.id}" aria-labelledby="${g.id}-title">
-        <h2 class="letter-group__title" id="${g.id}-title" tabindex="-1">${esc(g.letter)}</h2>
-        <ul class="artist-list">${g.artists.map((a) => artistItem(a)).join("")}</ul>
+        <h2 class="letter-group__title" id="${g.id}-title" tabindex="-1">${esc(g.label)}</h2>
+        ${
+          asAlbums
+            ? `<ul class="albums">${g.entries.map(albumCard).join("")}</ul>`
+            : `<ul class="artist-list">${g.entries.map((entry) => artistItem(entry.artist, null, entry.songs)).join("")}</ul>`
+        }
       </section>`
         )
         .join("")}</div>`;
-    return { title: T.artistsTitle, html };
+    return { title: byYear ? T.artistsByYearTitle : T.artistsTitle, html };
   }
 
-  function artistItem(a, terms) {
+  function artistItem(a, terms, songs = a.songs) {
     return `<li><a href="${hrefArtist(a)}"><span class="artist-list__name">${highlight(a.name, terms)}</span><span class="artist-list__count">${esc(
-      T.songs(a.songs)
+      T.songs(songs)
     )}</span></a></li>`;
   }
 
@@ -963,7 +1082,7 @@
     const order = [...byMeetup.keys()].sort((x, y) => y.order - x.order);
     const apple = CONFIG.appleMusicLinks ? appleSearch(a.name) : null;
     const html = `${demoBanner()}<article class="artist">
-      <a class="back" href="#/artister">${ICON.back}${esc(T.artistsTitle)}</a>
+      <a class="back" href="${artistsHref}">${ICON.back}${esc(T.artistsTitle)}</a>
       <header class="page-head">
         <h1 class="display page-title">${esc(a.name)}</h1>
         <p class="meta">${esc(T.songsAt(T.songs(a.songs), T.meetupsN(a.meetupCount)))}</p>
@@ -1198,7 +1317,7 @@
       .join("")}</ol>`;
   }
 
-  /** The meetups in numbers, on top of the home page and the statistics. */
+  /** The meetups in numbers, at the top of the statistics page. */
   function dashboard() {
     const s = model.stats;
     const hours = Math.round(s.durationMs / 3600000);
@@ -1443,10 +1562,10 @@
     document.documentElement.lang = lang;
     el.skip.textContent = T.skip;
     el.masthead.innerHTML = `<div class="masthead__inner">
-      <a class="wordmark" href="#/" aria-label="${esc(T.homeLink)}">${ICON.bang}<span>${SITE}</span></a>
+      <a class="wordmark" href="#/" aria-label="${esc(T.homeLink)}"><span>${SITE}</span></a>
       <nav class="topnav" aria-label="${esc(T.mainNav)}">
         <a href="#/" data-nav="home">${esc(T.tabs.home)}</a>
-        <a href="#/artister" data-nav="artists">${esc(T.tabs.artists)}</a>
+        <a href="${artistsHref}" data-nav="artists">${esc(T.tabs.artists)}</a>
         <a href="#/statistik" data-nav="stats">${esc(T.tabs.stats)}</a>
       </nav>
       ${
@@ -1462,7 +1581,7 @@
     </div>`;
     const tabs = [
       ["home", "#/", ICON.record],
-      ["artists", "#/artister", ICON.mic],
+      ["artists", artistsHref, ICON.mic],
       ["stats", "#/statistik", ICON.chart],
       ["search", "#/sok", ICON.search],
     ];
@@ -1553,7 +1672,7 @@
       });
     if (!parts.length) return { name: "home" };
     if (parts[0] === "traff" && parts[1]) return { name: "meetup", id: parts[1] };
-    if (parts[0] === "artister") return { name: "artists" };
+    if (parts[0] === "artister") return { name: "artists", order: parts[1] === "ar" ? "year" : "name", view: params.get("vy") === "album" ? "album" : "list" };
     if (parts[0] === "artist" && parts[1]) return { name: "artist", key: parts[1] };
     if (parts[0] === "statistik") return { name: "stats" };
     if (parts[0] === "ar") return parts[1] ? { name: "year", key: parts[1] } : { name: "years" };
@@ -1566,6 +1685,7 @@
   }
 
   let shownHash = null;
+  let artistsHref = hrefArtists("name", "list"); // How the artists were last shown, for the links back to them.
   let navigating = false; // true when the change came from a click on a link
   let keepFocus = false; // true when the change came from typing in the top search field
   const scrollMemory = new Map();
@@ -1576,7 +1696,7 @@
     if (!hasMeetups) view = viewNoData();
     else if (route.name === "home") view = viewHome();
     else if (route.name === "meetup") view = viewMeetup(route.id);
-    else if (route.name === "artists") view = viewArtists();
+    else if (route.name === "artists") view = viewArtists(route.order, route.view);
     else if (route.name === "artist") view = viewArtist(route.key);
     else if (route.name === "stats") view = viewStats();
     else if (route.name === "years") view = viewYears();
@@ -1590,6 +1710,11 @@
 
     el.view.innerHTML = view.html + colophon();
     document.title = view.title ? `${view.title} – ${SITE}` : SITE;
+    if (hasMeetups && route.name === "artists") {
+      // The tabs and the artist pages' back links lead to the artists as they were last shown.
+      artistsHref = hrefArtists(route.order, route.view);
+      document.querySelectorAll("a[data-nav='artists']").forEach((link) => link.setAttribute("href", artistsHref));
+    }
     updateNav(route.name);
     document.querySelectorAll("[data-search]").forEach((input) => {
       if (input !== document.activeElement) input.value = route.name === "search" ? route.q : "";
@@ -1851,9 +1976,9 @@
       onPlay(play.dataset.play);
       return;
     }
-    const letter = target.closest("[data-letter]");
-    if (letter) {
-      jumpTo(letter.dataset.letter);
+    const jump = target.closest("[data-jump]");
+    if (jump) {
+      jumpTo(jump.dataset.jump);
       return;
     }
     const more = target.closest("[data-more]");

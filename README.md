@@ -5,11 +5,12 @@ starts with `!` is a meetup. A sync script on your computer reads those playlist
 them to `data/musiktraffar.js`. You commit and push that file, GitHub Pages serves the site, and
 friends just open the link: no login, no Spotify account needed to browse.
 
-The site has a page per meetup, an index of every artist, statistics on the songs' genres,
-countries and release years, a search across songs, artists, albums and meetups, Spotify's
-player for listening, and a link to Apple Music for every song. The sync can also keep a
-playlist with every song in your Spotify account, which friends can save to get the new songs
-after each meetup.
+The site has a page per meetup, an index of every artist by name or by release year, as a list
+or as album covers, statistics on the songs' genres, countries and release years, a search
+across songs, artists, albums and meetups, Spotify's player for listening, and a link to Apple
+Music for every song.
+The sync can also keep a playlist with every song in your Spotify account, which friends can
+save to get the new songs after each meetup.
 
 ## What's in the folder
 
@@ -125,8 +126,8 @@ friends can save it in Spotify and get the new songs after each meetup.
 
 Spotify's Web API doesn't give apps like this one the genres or countries of artists, so the
 sync looks them up in [MusicBrainz](https://musicbrainz.org), the open music database. The
-site shows them in the numbers on the home page, on the **Statistik** page, on a page per genre
-and country, and on the artist pages.
+site shows them on the **Statistik** page, on a page per genre and country, and on the artist
+pages.
 
 - An artist is found through the link to their Spotify page that MusicBrainz keeps. Artists
   without that link stay unknown: nothing is guessed from names. The pages say how many
