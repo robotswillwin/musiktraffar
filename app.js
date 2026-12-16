@@ -18,8 +18,8 @@
   const PLAYER_HEIGHT = 152;
   const HERO_TRACKS = 5;
   const SONGS_PER_PAGE = 50;
-  const PRIVACY_URL = "https://www.spotify.com/legal/privacy-policy/";
-  const COOKIES_URL = "https://www.spotify.com/legal/cookies-policy/";
+  const UNKNOWN_YEAR = "okant"; // The address of the page for songs without a release year.
+  const TOP_ROWS = 10; // Rows in each list on the statistics page.
 
   /* ---------------------------------------------------------------------- *
    * Words
@@ -33,7 +33,7 @@
       skip: "Hoppa till innehållet",
       homeLink: "Musikträffar, till startsidan",
       mainNav: "Huvudmeny",
-      tabs: { home: "Träffar", artists: "Artister", search: "Sök", about: "Om" },
+      tabs: { home: "Träffar", artists: "Artister", stats: "Statistik", search: "Sök" },
       searchLabel: "Sök",
       searchPlaceholder: "Sök låt, artist, album eller träff",
       searchShort: "Sök",
@@ -48,6 +48,10 @@
       playList: "Spela listan",
       pauseList: "Pausa listan",
       listenOnSpotify: "Lyssna på Spotify",
+      allSongsText: (songs) => `Alla ${songs} finns i en spellista. Spara den i Spotify så kommer nya låtar med efter varje träff.`,
+      playAllSongs: "Spela alla låtar",
+      pauseAllSongs: "Pausa alla låtar",
+      openInSpotify: "Öppna i Spotify",
       showAll: (n) => `Visa alla ${n} låtar`,
       duration: (h, m) => (h ? `${h} tim ${m} min` : `${m} min`),
       dateFromAdded: "Datumet är dagen då den senaste låten lades till.",
@@ -67,6 +71,18 @@
       artistsIntro: (artists, meetups) => `${artists} från ${meetups}.`,
       letters: "Hoppa till bokstav",
       songsAt: (songs, meetups) => `${songs} på ${meetups}.`,
+      yearsTitle: "Utgivningsår",
+      yearsIntro: (songs, from, to) => (from === to ? `${songs}, utgivna ${from}.` : `${songs}, utgivna mellan ${from} och ${to}.`),
+      yearsNote: "Året kommer från albumet på Spotify. Nyutgåvor och samlingar kan ha ett senare år än låten.",
+      decade: (start) => `${start}-talet`,
+      unknownYear: "Okänt år",
+      allYears: "Alla år",
+      yearTitle: (year) => `Utgivningsår ${year}`,
+      yearSongs: (songs, year, meetups) => `${songs} som kom ut ${year}, på ${meetups}.`,
+      unknownYearSongs: (songs, meetups) => `${songs} utan utgivningsår, på ${meetups}.`,
+      earlierYear: "Tidigare år",
+      laterYear: "Senare år",
+      moreYears: "Fler år",
       searchTitle: "Sök",
       searchHint: (songs, artists, meetups) => `Sök bland ${songs}, ${artists} och ${meetups}.`,
       searchNone: (q) => `Inget hittades för ”${q}”.`,
@@ -76,22 +92,41 @@
       resultMeetups: "Träffar",
       resultSongs: "Låtar",
       moreSongs: "Visa fler låtar",
-      aboutTitle: "Om Musikträffar",
-      aboutIntro: (prefix) =>
-        `Här samlas låtarna från våra musikträffar. Varje spellista i Spotify vars namn börjar med ”${prefix}” är en träff, med låtarna som valdes på den.`,
-      aboutUpdated: (date) => `Sidan uppdateras när någon hämtar spellistorna från Spotify igen. Senast det hände var ${date}.`,
-      aboutListenTitle: "Lyssna",
-      aboutListen:
-        "Tryck på spela för att lyssna i Spotifys spelare här på sidan. Ibland spelar den bara ett klipp på under 30 sekunder. Öppna då låten i Spotify för att höra hela.",
-      aboutAppleTitle: "Apple Music",
-      aboutApple: "Apple Music-länkarna söker efter låten i Apple Music. För låtar med vanliga namn kan sökningen visa fel låt först.",
-      aboutPrivacyTitle: "Integritet",
-      aboutPrivacy:
-        "Sidan har ingen statistik och inga egna cookies. Den sparar bara ditt språkval i webbläsaren. Typsnittet hämtas från Google Fonts och omslagen från Spotify.",
-      aboutSpotify: (privacy, cookies) =>
-        `När du trycker på spela laddas Spotifys spelare från open.spotify.com. Då gäller Spotifys ${privacy} och ${cookies}.`,
-      privacyPolicy: "integritetspolicy",
-      cookiesPolicy: "cookiepolicy",
+      inNumbers: "Musikträffarna i siffror",
+      statMeetups: (n) => (n === 1 ? "träff" : "träffar"),
+      statSongs: (n) => (n === 1 ? "låt" : "låtar"),
+      statHours: (n) => (n === 1 ? "timme musik" : "timmar musik"),
+      statMinutes: (n) => (n === 1 ? "minut musik" : "minuter musik"),
+      statArtists: (n) => (n === 1 ? "artist" : "artister"),
+      statCountries: (n) => (n === 1 ? "land" : "länder"),
+      statGenres: (n) => (n === 1 ? "genre" : "genrer"),
+      statsTitle: "Statistik",
+      genresTitle: "Genrer",
+      genresIntro: (n) => (n === 1 ? "Låtarna hör till en genre." : `Låtarna hör till ${n} olika genrer.`),
+      genresNote: (known, total) =>
+        `Genrerna kommer från MusicBrainz och är kända för ${known} av ${total} artister. En låt räknas i varje genre som dess artister har.`,
+      genresUnknown: (n, total) => `Genren är okänd för ${n} av ${total} låtar.`,
+      allGenres: (n) => `Alla ${n} genrer`,
+      allGenresShort: "Alla genrer",
+      countriesTitle: "Länder",
+      countriesIntro: (n) => (n === 1 ? "Artisterna kommer från minst ett land." : `Artisterna kommer från minst ${n} länder.`),
+      countriesNote: (known, total) =>
+        `Länderna kommer från MusicBrainz och är kända för ${known} av ${total} artister. En låt med artister från flera länder räknas i varje land.`,
+      countriesUnknown: (n, total) => `Landet är okänt för ${n} av ${total} låtar.`,
+      allCountries: (n) => `Alla ${n} länder`,
+      allCountriesShort: "Alla länder",
+      groupMeta: (songs, artists, meetups) => `${songs} av ${artists}, på ${meetups}.`,
+      artistsHeading: "Artister",
+      fromCountry: (link) => `Från ${link}.`,
+      yearSpan: (from, to) => (from === to ? from : `${from}–${to}`),
+      topArtistsTitle: "Flest låtar",
+      repeatsTitle: "Spelade igen",
+      repeatsNote: "Samma låt av samma artist, vald på mer än en träff.",
+      recordsTitle: "Rekord",
+      longest: "Längsta låten",
+      shortest: "Kortaste låten",
+      oldest: (year) => `Äldsta låten, från ${year}`,
+      newest: (year) => `Nyaste låten, från ${year}`,
       noDataTitle: "Inga träffar än",
       noData: "Det finns ingen data än. Kör <code>npm run sync</code> på datorn och lägg upp <code>data/musiktraffar.js</code>.",
       noMeetups: (prefix) => `Den senaste synken hittade inga spellistor vars namn börjar med ”${prefix}”.`,
@@ -106,6 +141,7 @@
       playerFailed: "Spotifys spelare gick inte att ladda. Öppna låten i Spotify i stället.",
       pressPlay: "Tryck på spela i Spotifys spelare.",
       credit: "Låtar, omslag och uppspelning kommer från Spotify.",
+      creditInfo: (source, license) => `Genrer och länder kommer från ${source}. Genrerna är licensierade under ${license}.`,
       updated: (date) => `Uppdaterad ${date}.`,
     },
     en: {
@@ -115,7 +151,7 @@
       skip: "Skip to content",
       homeLink: "Musikträffar, home",
       mainNav: "Main menu",
-      tabs: { home: "Meetups", artists: "Artists", search: "Search", about: "About" },
+      tabs: { home: "Meetups", artists: "Artists", stats: "Stats", search: "Search" },
       searchLabel: "Search",
       searchPlaceholder: "Search songs, artists, albums or meetups",
       searchShort: "Search",
@@ -130,6 +166,10 @@
       playList: "Play the list",
       pauseList: "Pause the list",
       listenOnSpotify: "Listen on Spotify",
+      allSongsText: (songs) => `All ${songs} are in one playlist. Save it in Spotify to get the new songs after every meetup.`,
+      playAllSongs: "Play all songs",
+      pauseAllSongs: "Pause all songs",
+      openInSpotify: "Open in Spotify",
       showAll: (n) => `Show all ${n} songs`,
       duration: (h, m) => (h ? `${h} h ${m} min` : `${m} min`),
       dateFromAdded: "The date is the day the last song was added.",
@@ -149,6 +189,18 @@
       artistsIntro: (artists, meetups) => `${artists} from ${meetups}.`,
       letters: "Jump to letter",
       songsAt: (songs, meetups) => `${songs} at ${meetups}.`,
+      yearsTitle: "Release years",
+      yearsIntro: (songs, from, to) => (from === to ? `${songs}, released in ${from}.` : `${songs}, released between ${from} and ${to}.`),
+      yearsNote: "The year comes from the album on Spotify. Reissues and collections can have a later year than the song.",
+      decade: (start) => `${start}s`,
+      unknownYear: "Unknown year",
+      allYears: "All years",
+      yearTitle: (year) => `Released in ${year}`,
+      yearSongs: (songs, year, meetups) => `${songs} released in ${year}, at ${meetups}.`,
+      unknownYearSongs: (songs, meetups) => `${songs} without a release year, at ${meetups}.`,
+      earlierYear: "Earlier year",
+      laterYear: "Later year",
+      moreYears: "More years",
       searchTitle: "Search",
       searchHint: (songs, artists, meetups) => `Search ${songs}, ${artists} and ${meetups}.`,
       searchNone: (q) => `Nothing found for “${q}”.`,
@@ -158,22 +210,42 @@
       resultMeetups: "Meetups",
       resultSongs: "Songs",
       moreSongs: "Show more songs",
-      aboutTitle: "About Musikträffar",
-      aboutIntro: (prefix) =>
-        `This is where the songs from our music meetups live. Every Spotify playlist whose name starts with “${prefix}” is a meetup, with the songs chosen at it.`,
-      aboutUpdated: (date) => `The site is updated when someone fetches the playlists from Spotify again. That last happened on ${date}.`,
-      aboutListenTitle: "Listening",
-      aboutListen:
-        "Press play to listen in Spotify's player on this page. Sometimes it only plays a clip shorter than 30 seconds. Open the song in Spotify to hear all of it.",
-      aboutAppleTitle: "Apple Music",
-      aboutApple: "The Apple Music links search for the song in Apple Music. For songs with common names, the search may show the wrong song first.",
-      aboutPrivacyTitle: "Privacy",
-      aboutPrivacy:
-        "The site has no analytics and no cookies of its own. It only saves your language choice in the browser. The typeface comes from Google Fonts and the artwork from Spotify.",
-      aboutSpotify: (privacy, cookies) =>
-        `When you press play, Spotify's player loads from open.spotify.com, and Spotify's ${privacy} and ${cookies} apply.`,
-      privacyPolicy: "privacy policy",
-      cookiesPolicy: "cookie policy",
+      inNumbers: "The meetups in numbers",
+      statMeetups: (n) => (n === 1 ? "meetup" : "meetups"),
+      statSongs: (n) => (n === 1 ? "song" : "songs"),
+      statHours: (n) => (n === 1 ? "hour of music" : "hours of music"),
+      statMinutes: (n) => (n === 1 ? "minute of music" : "minutes of music"),
+      statArtists: (n) => (n === 1 ? "artist" : "artists"),
+      statCountries: (n) => (n === 1 ? "country" : "countries"),
+      statGenres: (n) => (n === 1 ? "genre" : "genres"),
+      statsTitle: "Stats",
+      genresTitle: "Genres",
+      genresIntro: (n) => (n === 1 ? "The songs belong to one genre." : `The songs belong to ${n} different genres.`),
+      genresNote: (known, total) =>
+        `The genres come from MusicBrainz and are known for ${known} of ${total} artists. A song counts in every genre its artists have.`,
+      genresUnknown: (n, total) => `The genre is unknown for ${n} of ${total} songs.`,
+      allGenres: (n) => `All ${n} genres`,
+      allGenresShort: "All genres",
+      countriesTitle: "Countries",
+      countriesIntro: (n) => (n === 1 ? "The artists come from at least one country." : `The artists come from at least ${n} countries.`),
+      countriesNote: (known, total) =>
+        `The countries come from MusicBrainz and are known for ${known} of ${total} artists. A song by artists from several countries counts in each of them.`,
+      countriesUnknown: (n, total) => `The country is unknown for ${n} of ${total} songs.`,
+      allCountries: (n) => `All ${n} countries`,
+      allCountriesShort: "All countries",
+      groupMeta: (songs, artists, meetups) => `${songs} by ${artists}, at ${meetups}.`,
+      artistsHeading: "Artists",
+      // "Country:" instead of "From", which would need "the" before some names (the United Kingdom).
+      fromCountry: (link) => `Country: ${link}.`,
+      yearSpan: (from, to) => (from === to ? from : `${from}–${to}`),
+      topArtistsTitle: "Most songs",
+      repeatsTitle: "Played again",
+      repeatsNote: "The same song by the same artist, chosen at more than one meetup.",
+      recordsTitle: "Records",
+      longest: "The longest song",
+      shortest: "The shortest song",
+      oldest: (year) => `The oldest song, from ${year}`,
+      newest: (year) => `The newest song, from ${year}`,
       noDataTitle: "No meetups yet",
       noData: "There's no data yet. Run <code>npm run sync</code> on your computer and publish <code>data/musiktraffar.js</code>.",
       noMeetups: (prefix) => `The last sync found no playlists whose names start with “${prefix}”.`,
@@ -188,6 +260,7 @@
       playerFailed: "Spotify's player didn't load. Open the song in Spotify instead.",
       pressPlay: "Press play in Spotify's player.",
       credit: "Songs, artwork and playback come from Spotify.",
+      creditInfo: (source, license) => `Genres and countries come from ${source}. The genres are licensed under ${license}.`,
       updated: (date) => `Updated ${date}.`,
     },
   };
@@ -328,31 +401,54 @@
     return list.slice().sort((a, b) => (Number(b.w) || 0) - (Number(a.w) || 0))[0];
   }
 
+  /** The name without the prefix that marks meetup playlists in Spotify: "!Musikträff 06" becomes "Musikträff 06". */
+  function withoutPrefix(name, prefix) {
+    const trimmed = String(name || "").trim();
+    if (!prefix || !trimmed.startsWith(prefix)) return trimmed;
+    return trimmed.slice(prefix.length).trim() || trimmed;
+  }
+
+  /**
+   * The meetup's number: a number of at most three digits at the end of its name, so
+   * "Musikträff 06" is meetup 6. Dates such as "2024-10-12" don't count. No number gives null.
+   */
+  function numberFromName(title) {
+    const match = /(?:^|[^\d.\-\/:])(\d{1,3})\s*$/.exec(title);
+    const number = match ? Number(match[1]) : 0;
+    return number > 0 ? number : null;
+  }
+
+  /** The year the song's album came out, or "" when Spotify doesn't say. */
+  function releaseYear(track) {
+    const match = /^(\d{4})/.exec((track.album && track.album.releaseDate) || "");
+    return match && match[1] !== "0000" ? match[1] : "";
+  }
+
   function buildModel(raw) {
     const collator = new Intl.Collator("sv", { sensitivity: "base", numeric: true });
     const prefix = typeof raw.prefix === "string" ? raw.prefix : "!";
     const meetups = (Array.isArray(raw.meetups) ? raw.meetups : [])
       .filter((m) => m && m.id)
-      .map((m) => ({
-        id: String(m.id),
-        name: String(m.name || ""),
-        // Shown exactly as in Spotify, "!" included: Spotify's guidelines don't allow changing names.
-        title: String(m.name || "").trim(),
-        description: String(m.description || ""),
-        url: safeUrl(m.url),
-        uri: typeof m.uri === "string" ? m.uri : null,
-        date: /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") ? m.date : null,
-        datePrecision: m.datePrecision === "month" ? "month" : "day",
-        dateSource: m.dateSource || null,
-        tracks: (Array.isArray(m.tracks) ? m.tracks : []).filter((t) => t && typeof t.name === "string"),
-      }));
+      .map((m) => {
+        const title = withoutPrefix(m.name, prefix);
+        return {
+          id: String(m.id),
+          name: String(m.name || ""),
+          title,
+          number: numberFromName(title),
+          description: String(m.description || ""),
+          url: safeUrl(m.url),
+          uri: typeof m.uri === "string" ? m.uri : null,
+          date: /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") ? m.date : null,
+          datePrecision: m.datePrecision === "month" ? "month" : "day",
+          dateSource: m.dateSource || null,
+          tracks: (Array.isArray(m.tracks) ? m.tracks : []).filter((t) => t && typeof t.name === "string"),
+        };
+      });
 
     const dated = meetups
       .filter((m) => m.date)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : collator.compare(a.name, b.name)));
-    dated.forEach((m, i) => {
-      m.number = i + 1;
-    });
     const undated = meetups.filter((m) => !m.date).sort((a, b) => collator.compare(a.name, b.name));
     const chronological = [...dated, ...undated];
     chronological.forEach((m, i) => {
@@ -414,6 +510,18 @@
       a.hay = fold(a.name);
     }
 
+    // Genres and countries from MusicBrainz, which the sync stores by Spotify artist id.
+    const info = raw.artistInfo && typeof raw.artistInfo === "object" ? raw.artistInfo : {};
+    for (const a of artistList) {
+      const entry = Object.prototype.hasOwnProperty.call(info, a.key) ? info[a.key] : null;
+      if (!entry || typeof entry !== "object") continue;
+      if (typeof entry.country === "string" && /^[A-Z]{2}$/.test(entry.country)) a.country = entry.country;
+      const genres = (Array.isArray(entry.genres) ? entry.genres : [])
+        .filter((g) => typeof g === "string" && g.trim() && g.length <= 60)
+        .map((g) => g.trim().toLowerCase());
+      if (genres.length) a.genres = [...new Set(genres)].slice(0, 5);
+    }
+
     const songs = [];
     for (const m of newestFirst) {
       m.tracks.forEach((t, index) => {
@@ -421,6 +529,117 @@
         songs.push({ meetup: m, track: t, index, hay: fold([t.name, ...names, t.album && t.album.name].filter(Boolean).join("\n")) });
       });
     }
+
+    // Songs by the year their album came out: the newest year first, songs without a year last.
+    const byYear = new Map();
+    for (const m of newestFirst) {
+      m.tracks.forEach((t, index) => {
+        if (t.type === "episode") return;
+        const year = releaseYear(t);
+        if (!byYear.has(year)) byYear.set(year, []);
+        byYear.get(year).push({ meetup: m, track: t, index });
+      });
+    }
+    const years = [...byYear]
+      .map(([year, entries]) => ({ year, key: year || UNKNOWN_YEAR, entries, meetupCount: new Set(entries.map((e) => e.meetup)).size }))
+      .sort((a, b) => (b.year || "0000").localeCompare(a.year || "0000"));
+    const knownYears = years.filter((y) => y.year);
+    knownYears.forEach((y, i) => {
+      y.later = knownYears[i - 1] || null;
+      y.earlier = knownYears[i + 1] || null;
+    });
+
+    // Songs by their artists' countries and genres. A song counts once in each of them.
+    const byCountry = new Map();
+    const byGenre = new Map();
+    const addTo = (groups, key, entry, people) => {
+      if (!groups.has(key)) groups.set(key, { key, entries: [], artists: new Set() });
+      const group = groups.get(key);
+      group.entries.push(entry);
+      people.forEach((a) => group.artists.add(a));
+    };
+    let musicCount = 0;
+    let withCountry = 0;
+    let withGenre = 0;
+    for (const m of newestFirst) {
+      m.tracks.forEach((t, index) => {
+        if (t.type === "episode") return;
+        musicCount += 1;
+        const people = (t.links || []).map((link) => artists.get(link.key)).filter(Boolean);
+        const countryCodes = new Set(people.map((a) => a.country).filter(Boolean));
+        const genreNames = new Set(people.flatMap((a) => a.genres || []));
+        if (countryCodes.size) withCountry += 1;
+        if (genreNames.size) withGenre += 1;
+        const entry = { meetup: m, track: t, index };
+        countryCodes.forEach((code) => addTo(byCountry, code, entry, people.filter((a) => a.country === code)));
+        genreNames.forEach((g) => addTo(byGenre, g, entry, people.filter((a) => (a.genres || []).includes(g))));
+      });
+    }
+    const summarize = (group) => ({
+      key: group.key.toLowerCase(),
+      entries: group.entries,
+      artists: [...group.artists].sort((a, b) => collator.compare(a.name, b.name)),
+      meetupCount: new Set(group.entries.map((e) => e.meetup)).size,
+    });
+    const countries = [...byCountry.values()].map((group) => ({ ...summarize(group), code: group.key }));
+    const genres = [...byGenre.values()]
+      .map((group) => ({ ...summarize(group), name: group.key }))
+      .sort((a, b) => b.entries.length - a.entries.length || collator.compare(a.name, b.name));
+    const lookedUp = artistList.filter((a) => !a.key.startsWith("n:"));
+    const coverage = {
+      artists: lookedUp.length,
+      withCountry: lookedUp.filter((a) => a.country).length,
+      withGenres: lookedUp.filter((a) => a.genres).length,
+      songs: musicCount,
+      songsWithCountry: withCountry,
+      songsWithGenre: withGenre,
+    };
+
+    // Records, the artists with the most songs, and songs chosen at more than one meetup.
+    const music = songs.filter((s) => s.track.type !== "episode");
+    const best = (list, better) => list.reduce((found, s) => (!found || better(s, found) ? s : found), null);
+    const timed = music.filter((s) => Number(s.track.durationMs) > 0);
+    const released = music.filter((s) => releaseYear(s.track));
+    const records = {
+      longest: best(timed, (a, b) => a.track.durationMs > b.track.durationMs),
+      shortest: best(timed, (a, b) => a.track.durationMs < b.track.durationMs),
+      oldest: best(released, (a, b) => a.track.album.releaseDate < b.track.album.releaseDate),
+      newest: best(released, (a, b) => a.track.album.releaseDate > b.track.album.releaseDate),
+    };
+    const topArtists = artistList
+      .filter((a) => a.songs > 1)
+      .sort((a, b) => b.songs - a.songs || b.meetupCount - a.meetupCount || collator.compare(a.name, b.name))
+      .slice(0, TOP_ROWS);
+    const byTune = new Map();
+    for (const s of music.slice().reverse()) {
+      const first = (s.track.artists || [])[0];
+      const tune = `${fold(s.track.name)}|${fold(first ? first.name : "")}`;
+      if (!byTune.has(tune)) byTune.set(tune, []);
+      byTune.get(tune).push(s);
+    }
+    const repeats = [...byTune.values()]
+      .filter((list) => new Set(list.map((s) => s.meetup)).size > 1)
+      .sort((a, b) => b.length - a.length || b[b.length - 1].meetup.order - a[a.length - 1].meetup.order);
+    const stats = {
+      meetups: meetups.length,
+      songs: songCount,
+      durationMs: chronological.reduce((sum, m) => sum + m.durationMs, 0),
+      artists: artistList.length,
+      countries: countries.length,
+      genres: genres.length,
+    };
+
+    // The playlist with every song, which the sync keeps up to date in Spotify.
+    const all = raw.allSongs && typeof raw.allSongs === "object" ? raw.allSongs : null;
+    const allSongs =
+      all && safeUrl(all.url) && all.public !== false && Number(all.tracks) > 0
+        ? {
+            name: String(all.name || ""),
+            url: safeUrl(all.url),
+            uri: /^spotify:playlist:[A-Za-z0-9]+$/.test(all.uri || "") ? all.uri : null,
+            tracks: Number(all.tracks),
+          }
+        : null;
 
     return {
       prefix,
@@ -433,6 +652,19 @@
       artistByKey: new Map(artistList.map((a) => [a.key, a])),
       songs,
       songCount,
+      years,
+      yearByKey: new Map(years.map((y) => [y.key, y])),
+      allSongs,
+      countries,
+      countryByKey: new Map(countries.map((c) => [c.key, c])),
+      genres,
+      genreByKey: new Map(genres.map((g) => [g.key, g])),
+      coverage,
+      records,
+      topArtists,
+      repeats,
+      stats,
+      hasArtistInfo: countries.length > 0 || genres.length > 0,
     };
   }
 
@@ -451,14 +683,17 @@
     bars: '<span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>',
     record: `<svg viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/></svg>`,
     mic: `<svg viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>`,
+    chart: `<svg viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><path d="M6 19.5V13M12 19.5V4.5M18 19.5V9"/></svg>`,
     search: `<svg class="i-search" viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`,
-    info: `<svg viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.01"/></svg>`,
     close: `<svg viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
     back: `<svg class="i-back" viewBox="0 0 24 24" aria-hidden="true" ${STROKE}><path d="M14.5 6 8.5 12l6 6"/></svg>`,
   };
 
   const hrefMeetup = (m) => `#/traff/${encodeURIComponent(m.id)}`;
   const hrefArtist = (a) => `#/artist/${encodeURIComponent(a.key)}`;
+  const hrefYear = (y) => `#/ar/${encodeURIComponent(y.key)}`;
+  const hrefGenre = (g) => `#/genre/${encodeURIComponent(g.key)}`;
+  const hrefCountry = (c) => `#/land/${encodeURIComponent(c.key)}`;
   const dateText = (m) => (m.date ? formatDay(m.date, m.datePrecision) : T.undated);
   const external = (url, text, label) =>
     `<a class="ext" href="${esc(url)}" target="_blank" rel="noopener"${label ? ` aria-label="${esc(label)}"` : ""}>${esc(text)}</a>`;
@@ -511,7 +746,13 @@
       <div class="track__body">
         <p class="track__title">${hl(t.name)}${t.explicit ? ` <span class="explicit" title="${esc(T.explicit)}"><span aria-hidden="true">E</span><span class="visually-hidden">${esc(T.explicit)}</span></span>` : ""}</p>
         <p class="track__by">${by}</p>
-        ${context ? `<p class="track__context">${esc(T.at)} <a href="${hrefMeetup(meetup)}">${esc(meetup.title)}</a></p>` : ""}
+        ${
+          context
+            ? `<p class="track__context">${esc(T.at)} ${(Array.isArray(context) ? context : [meetup])
+                .map((m) => `<a href="${hrefMeetup(m)}">${esc(m.title)}</a>`)
+                .join(", ")}</p>`
+            : ""
+        }
       </div>
       <p class="track__album">${episode ? "" : hl(t.album && t.album.name)}</p>
       <div class="track__meta"><span class="track__time">${clock(t.durationMs)}</span>${links}</div>
@@ -525,6 +766,26 @@
     return `<div class="actions">
       ${playable ? `<button class="btn btn--primary" type="button" data-play="${esc(m.uri)}" data-label="${esc(m.title)}" data-list>${ICON.play}${ICON.pause}<span class="btn__label">${esc(T.playList)}</span></button>` : ""}
       ${m.url ? `<a class="btn btn--ghost" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(T.listenOnSpotify)}</a>` : ""}
+    </div>`;
+  }
+
+  /** The playlist with every song: play it here, or open it in Spotify and save it there. */
+  function allSongsBlock() {
+    const all = model.allSongs;
+    if (!all) return "";
+    const name = all.name || T.openInSpotify;
+    return `<div class="allsongs">
+      <p class="allsongs__text">${esc(T.allSongsText(T.songs(all.tracks)))}</p>
+      <div class="actions">
+        ${
+          all.uri
+            ? `<button class="btn btn--ghost" type="button" data-play="${esc(all.uri)}" data-label="${esc(name)}" data-list data-play-text="${esc(T.playAllSongs)}" data-pause-text="${esc(
+                T.pauseAllSongs
+              )}">${ICON.play}${ICON.pause}<span class="btn__label">${esc(T.playAllSongs)}</span></button>`
+            : ""
+        }
+        <a class="btn btn--ghost" href="${esc(all.url)}" target="_blank" rel="noopener" aria-label="${esc(T.openOnSpotify(name))}">${esc(T.openInSpotify)}</a>
+      </div>
     </div>`;
   }
 
@@ -542,6 +803,15 @@
     return `<footer class="colophon">
       ${spotifyMark()}
       <p>${esc(T.credit)}</p>
+      ${
+        model && model.hasArtistInfo
+          ? `<p>${T.creditInfo(
+              '<a href="https://musicbrainz.org/" target="_blank" rel="noopener">MusicBrainz</a>',
+              // MusicBrainz shares genres (tags) under this license, and countries without one (CC0).
+              '<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>'
+            )}</p>`
+          : ""
+      }
       ${updated ? `<p>${esc(T.updated(updated))}</p>` : ""}
       <p><button class="linkish" type="button" data-action="language" lang="${T.other}">${esc(T.switchLanguage)}</button></p>
     </footer>`;
@@ -552,8 +822,8 @@
    * ---------------------------------------------------------------------- */
 
   function viewHome() {
-    const latest = model.newestFirst.find((m) => m.number && m.tracks.length) || model.newestFirst.find((m) => m.tracks.length);
-    let html = `<h1 class="visually-hidden">${SITE}</h1>${demoBanner()}`;
+    const latest = model.newestFirst.find((m) => m.date && m.tracks.length) || model.newestFirst.find((m) => m.tracks.length);
+    let html = `<h1 class="visually-hidden">${SITE}</h1>${demoBanner()}${dashboard()}`;
     if (latest) {
       const shown = latest.tracks.slice(0, HERO_TRACKS);
       html += `<section class="hero" aria-labelledby="hero-title">
@@ -584,6 +854,7 @@
       <div class="archive__head">
         <h2 class="display section-title" id="archive-title">${esc(T.allMeetups)}</h2>
         ${summary ? `<p class="meta">${esc(summary)}</p>` : ""}
+        ${allSongsBlock()}
       </div>
       ${[...years]
         .map(
@@ -696,6 +967,7 @@
       <header class="page-head">
         <h1 class="display page-title">${esc(a.name)}</h1>
         <p class="meta">${esc(T.songsAt(T.songs(a.songs), T.meetupsN(a.meetupCount)))}</p>
+        ${artistFacts(a)}
         ${
           a.url || apple
             ? `<div class="actions">${a.url ? `<a class="btn btn--ghost" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(T.listenOnSpotify)}</a>` : ""}${
@@ -717,6 +989,90 @@
         .join("")}
     </article>`;
     return { title: a.name, html };
+  }
+
+  /** Every release year as a bar, grouped by decade. All bars share one scale. */
+  function viewYears() {
+    const known = model.years.filter((y) => y.year);
+    const unknown = model.yearByKey.get(UNKNOWN_YEAR);
+    const total = model.years.reduce((sum, y) => sum + y.entries.length, 0);
+    const most = Math.max(1, ...known.map((y) => y.entries.length));
+    const decades = new Map();
+    for (const y of known) {
+      const decade = `${y.year.slice(0, 3)}0`;
+      if (!decades.has(decade)) decades.set(decade, []);
+      decades.get(decade).push(y);
+    }
+    const intro = known.length ? T.yearsIntro(T.songs(total), known[known.length - 1].year, known[0].year) : `${T.songs(total)}.`;
+    const bar = (y) => {
+      const n = y.entries.length;
+      return `<li><a class="yearbar" href="${hrefYear(y)}" aria-label="${esc(`${y.year}, ${T.songs(n)}`)}">
+        <span class="yearbar__year">${esc(y.year)}</span>
+        <span class="yearbar__track"><span class="yearbar__bar" style="--share: ${(n / most).toFixed(3)}"></span><span class="yearbar__count">${n}</span></span>
+      </a></li>`;
+    };
+    const html = `${demoBanner()}<a class="back" href="#/statistik">${ICON.back}${esc(T.statsTitle)}</a>
+      <header class="page-head">
+        <h1 class="display page-title">${esc(T.yearsTitle)}</h1>
+        <p class="meta">${esc(intro)}</p>
+        <p class="note">${esc(T.yearsNote)}</p>
+      </header>
+      ${[...decades]
+        .map(
+          ([decade, list], i) => `<section class="decade" aria-labelledby="decade-${i}">
+        <h2 class="decade__title" id="decade-${i}"><span class="decade__name">${esc(T.decade(decade))}</span> <span class="decade__count">${esc(
+            T.songs(list.reduce((sum, y) => sum + y.entries.length, 0))
+          )}</span></h2>
+        <ol class="yearbars">${list.map(bar).join("")}</ol>
+      </section>`
+        )
+        .join("")}
+      ${
+        unknown
+          ? `<section class="decade" aria-labelledby="decade-unknown">
+        <h2 class="decade__title" id="decade-unknown"><span class="decade__name">${esc(T.unknownYear)}</span></h2>
+        <p class="decade__more"><a class="more" href="${hrefYear(unknown)}">${esc(T.showAll(unknown.entries.length))}</a></p>
+      </section>`
+          : ""
+      }`;
+    return { title: T.yearsTitle, html };
+  }
+
+  function viewYear(key) {
+    const y = model.yearByKey.get(key);
+    if (!y) return viewNotFound();
+    const byMeetup = new Map();
+    for (const entry of y.entries) {
+      if (!byMeetup.has(entry.meetup)) byMeetup.set(entry.meetup, []);
+      byMeetup.get(entry.meetup).push(entry);
+    }
+    const songs = T.songs(y.entries.length);
+    const meetups = T.meetupsN(y.meetupCount);
+    const pagerLink = (x, label, className) =>
+      x
+        ? `<a class="pager__link ${className}" href="${hrefYear(x)}"><span class="pager__label">${esc(label)}</span><span class="pager__name">${esc(x.year)}</span></a>`
+        : "<span></span>";
+    const html = `${demoBanner()}<article class="year-page">
+      <a class="back" href="#/ar">${ICON.back}${esc(T.allYears)}</a>
+      <header class="page-head">
+        <h1 class="display page-title">${esc(y.year || T.unknownYear)}</h1>
+        <p class="meta">${esc(y.year ? T.yearSongs(songs, y.year, meetups) : T.unknownYearSongs(songs, meetups))}</p>
+      </header>
+      ${[...byMeetup]
+        .map(
+          ([m, list]) => `<section class="appearances">
+        <h2 class="appearances__title"><a href="${hrefMeetup(m)}">${esc(m.title)}</a> <span class="appearances__date">${esc(dateText(m))}</span></h2>
+        <ul class="tracks">${list.map((entry) => trackRow(entry.track, { index: entry.index, meetup: m, showPosition: false })).join("")}</ul>
+      </section>`
+        )
+        .join("")}
+      ${
+        y.earlier || y.later
+          ? `<nav class="pager" aria-label="${esc(T.moreYears)}">${pagerLink(y.earlier, T.earlierYear, "pager__prev")}${pagerLink(y.later, T.laterYear, "pager__next")}</nav>`
+          : ""
+      }
+    </article>`;
+    return { title: y.year ? T.yearTitle(y.year) : T.unknownYear, html };
   }
 
   function search(query) {
@@ -792,23 +1148,263 @@
     return { title: query.trim() ? `${T.searchTitle}: ${query.trim()}` : T.searchTitle, html };
   }
 
-  function viewAbout() {
-    const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${esc(text)}</a>`;
-    const updated = DATA && DATA.generatedAt ? formatTimestamp(DATA.generatedAt) : "";
-    const html = `<article class="about">
-      <header class="page-head"><h1 class="display page-title">${esc(T.aboutTitle)}</h1></header>
-      <div class="prose">
-        <p class="lede">${esc(T.aboutIntro((model && model.prefix) || "!"))}</p>
-        ${updated ? `<p>${esc(T.aboutUpdated(updated))}</p>` : ""}
-        <h2>${esc(T.aboutListenTitle)}</h2>
-        <p>${esc(T.aboutListen)}</p>
-        ${CONFIG.appleMusicLinks ? `<h2>${esc(T.aboutAppleTitle)}</h2><p>${esc(T.aboutApple)}</p>` : ""}
-        <h2>${esc(T.aboutPrivacyTitle)}</h2>
-        <p>${esc(T.aboutPrivacy)}</p>
-        <p>${T.aboutSpotify(link(PRIVACY_URL, T.privacyPolicy), link(COOKIES_URL, T.cookiesPolicy))}</p>
-      </div>
+  /* ---------------------------------------------------------------------- *
+   * Statistics: the numbers, genres and countries
+   * ---------------------------------------------------------------------- */
+
+  const number = (n) => new Intl.NumberFormat(T.locale).format(n);
+
+  const regionNames = new Map();
+  /** A country's name in the visitor's language, from its two-letter code. */
+  function countryName(code) {
+    if (!regionNames.has(lang)) {
+      let names = null;
+      try {
+        names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([T.locale], { type: "region" }) : null;
+      } catch {
+        names = null;
+      }
+      regionNames.set(lang, names);
+    }
+    const names = regionNames.get(lang);
+    try {
+      return (names && names.of(code)) || code;
+    } catch {
+      return code;
+    }
+  }
+
+  /** MusicBrainz writes genres in lower case. On their own they start with a capital letter. */
+  const genreLabel = (name) => name.charAt(0).toLocaleUpperCase(T.locale) + name.slice(1);
+
+  /** The countries with the most songs first, then by name in the visitor's language. */
+  function sortedCountries() {
+    return model.countries
+      .slice()
+      .sort((a, b) => b.entries.length - a.entries.length || model.collator.compare(countryName(a.code), countryName(b.code)));
+  }
+
+  /** Bars on one shared scale, with the count at the tip. A row with an address is a link. */
+  function rankList(rows) {
+    const most = Math.max(1, ...rows.map((row) => row.count));
+    return `<ol class="rankbars">${rows
+      .map((row) => {
+        const share = (row.count / most).toFixed(3);
+        const inner = `<span class="rankbar__label">${esc(row.label)}</span> <span class="rankbar__track"><span class="rankbar__bar" style="--share: ${share}"></span><span class="rankbar__count">${number(
+          row.count
+        )}<span class="visually-hidden"> ${esc(T.statSongs(row.count))}</span></span></span>`;
+        return row.href ? `<li><a class="rankbar" href="${row.href}">${inner}</a></li>` : `<li><div class="rankbar">${inner}</div></li>`;
+      })
+      .join("")}</ol>`;
+  }
+
+  /** The meetups in numbers, on top of the home page and the statistics. */
+  function dashboard() {
+    const s = model.stats;
+    const hours = Math.round(s.durationMs / 3600000);
+    const minutes = Math.round(s.durationMs / 60000);
+    const items = [
+      [s.meetups, T.statMeetups(s.meetups)],
+      [s.songs, T.statSongs(s.songs)],
+      hours >= 1 ? [hours, T.statHours(hours)] : [minutes, T.statMinutes(minutes)],
+      [s.artists, T.statArtists(s.artists), "#/artister"],
+      s.countries ? [s.countries, T.statCountries(s.countries), "#/lander"] : null,
+      s.genres ? [s.genres, T.statGenres(s.genres), "#/genrer"] : null,
+    ].filter(Boolean);
+    return `<section class="dashboard" aria-label="${esc(T.inNumbers)}">
+      <ul class="dashboard__list" data-count="${items.length}" style="--count: ${items.length}">${items
+      .map(([value, label, href]) => {
+        const inner = `<span class="stat__value">${number(value)}</span> <span class="stat__label">${esc(label)}</span>`;
+        return `<li>${href ? `<a class="stat" href="${href}">${inner}</a>` : `<span class="stat">${inner}</span>`}</li>`;
+      })
+      .join("")}</ul>
+    </section>`;
+  }
+
+  /** A section of the statistics page: a heading with a small count, then its content. */
+  function statSection(id, title, sub, body) {
+    return `<section class="stat-section" aria-labelledby="${id}">
+      <h2 class="stat-section__title" id="${id}"><span class="stat-section__name">${esc(title)}</span>${
+      sub ? ` <span class="stat-section__sub">${esc(sub)}</span>` : ""
+    }</h2>
+      <div class="stat-section__body">${body}</div>
+    </section>`;
+  }
+
+  /** One song under a label, for the records. */
+  function labelledSong(label, entry) {
+    return `<li class="record-item"><p class="record-item__label">${esc(label)}</p><ul class="tracks">${trackRow(entry.track, {
+      index: entry.index,
+      meetup: entry.meetup,
+      showPosition: false,
+      context: true,
+    })}</ul></li>`;
+  }
+
+  function viewStats() {
+    const c = model.coverage;
+    const sections = [];
+    if (model.genres.length) {
+      const n = model.genres.length;
+      sections.push(
+        statSection(
+          "stats-genres",
+          T.genresTitle,
+          `${number(n)} ${T.statGenres(n)}`,
+          `${rankList(model.genres.slice(0, TOP_ROWS).map((g) => ({ label: genreLabel(g.name), count: g.entries.length, href: hrefGenre(g) })))}
+          <p class="note">${esc(T.genresNote(c.withGenres, c.artists))}</p>
+          <a class="more" href="#/genrer">${esc(n > TOP_ROWS ? T.allGenres(n) : T.allGenresShort)}</a>`
+        )
+      );
+    }
+    if (model.countries.length) {
+      const list = sortedCountries();
+      sections.push(
+        statSection(
+          "stats-countries",
+          T.countriesTitle,
+          `${number(list.length)} ${T.statCountries(list.length)}`,
+          `${rankList(list.slice(0, TOP_ROWS).map((x) => ({ label: countryName(x.code), count: x.entries.length, href: hrefCountry(x) })))}
+          <p class="note">${esc(T.countriesNote(c.withCountry, c.artists))}</p>
+          <a class="more" href="#/lander">${esc(list.length > TOP_ROWS ? T.allCountries(list.length) : T.allCountriesShort)}</a>`
+        )
+      );
+    }
+    const known = model.years.filter((y) => y.year);
+    if (known.length) {
+      const decades = new Map();
+      for (const y of known) {
+        const decade = `${y.year.slice(0, 3)}0`;
+        decades.set(decade, (decades.get(decade) || 0) + y.entries.length);
+      }
+      sections.push(
+        statSection(
+          "stats-years",
+          T.yearsTitle,
+          T.yearSpan(known[known.length - 1].year, known[0].year),
+          `${rankList([...decades].map(([decade, count]) => ({ label: T.decade(decade), count })))}
+          <a class="more" href="#/ar">${esc(T.allYears)}</a>`
+        )
+      );
+    }
+    if (model.topArtists.length) {
+      sections.push(
+        statSection("stats-artists", T.topArtistsTitle, null, rankList(model.topArtists.map((a) => ({ label: a.name, count: a.songs, href: hrefArtist(a) }))))
+      );
+    }
+    if (model.repeats.length) {
+      sections.push(
+        statSection(
+          "stats-repeats",
+          T.repeatsTitle,
+          T.songs(model.repeats.length),
+          `<p class="note stat-section__lede">${esc(T.repeatsNote)}</p>
+          <ul class="tracks">${model.repeats
+            .map((list) => trackRow(list[0].track, { index: list[0].index, meetup: list[0].meetup, showPosition: false, context: [...new Set(list.map((e) => e.meetup))] }))
+            .join("")}</ul>`
+        )
+      );
+    }
+    const r = model.records;
+    const records = [
+      r.longest && labelledSong(T.longest, r.longest),
+      r.shortest && r.shortest !== r.longest && labelledSong(T.shortest, r.shortest),
+      r.oldest && labelledSong(T.oldest(releaseYear(r.oldest.track)), r.oldest),
+      r.newest && r.newest !== r.oldest && labelledSong(T.newest(releaseYear(r.newest.track)), r.newest),
+    ].filter(Boolean);
+    if (records.length) sections.push(statSection("stats-records", T.recordsTitle, null, `<ul class="records">${records.join("")}</ul>`));
+    const html = `${demoBanner()}<article class="stats-page">
+      <header class="page-head"><h1 class="display page-title">${esc(T.statsTitle)}</h1></header>
+      ${dashboard()}
+      ${sections.join("")}
     </article>`;
-    return { title: T.aboutTitle, html };
+    return { title: T.statsTitle, html };
+  }
+
+  function viewGenres() {
+    if (!model.genres.length) return viewNotFound();
+    const c = model.coverage;
+    const html = `${demoBanner()}<a class="back" href="#/statistik">${ICON.back}${esc(T.statsTitle)}</a>
+      <header class="page-head">
+        <h1 class="display page-title">${esc(T.genresTitle)}</h1>
+        <p class="meta">${esc(T.genresIntro(model.genres.length))}</p>
+        <p class="note">${esc(T.genresNote(c.withGenres, c.artists))}</p>
+      </header>
+      ${rankList(model.genres.map((g) => ({ label: genreLabel(g.name), count: g.entries.length, href: hrefGenre(g) })))}
+      <p class="note rank-foot">${esc(T.genresUnknown(c.songs - c.songsWithGenre, c.songs))}</p>`;
+    return { title: T.genresTitle, html };
+  }
+
+  function viewCountries() {
+    if (!model.countries.length) return viewNotFound();
+    const c = model.coverage;
+    const list = sortedCountries();
+    const html = `${demoBanner()}<a class="back" href="#/statistik">${ICON.back}${esc(T.statsTitle)}</a>
+      <header class="page-head">
+        <h1 class="display page-title">${esc(T.countriesTitle)}</h1>
+        <p class="meta">${esc(T.countriesIntro(list.length))}</p>
+        <p class="note">${esc(T.countriesNote(c.withCountry, c.artists))}</p>
+      </header>
+      ${rankList(list.map((x) => ({ label: countryName(x.code), count: x.entries.length, href: hrefCountry(x) })))}
+      <p class="note rank-foot">${esc(T.countriesUnknown(c.songs - c.songsWithCountry, c.songs))}</p>`;
+    return { title: T.countriesTitle, html };
+  }
+
+  /** Songs under the meetups where they were played, the newest meetup first. */
+  function songsByMeetup(entries) {
+    const byMeetup = new Map();
+    for (const entry of entries) {
+      if (!byMeetup.has(entry.meetup)) byMeetup.set(entry.meetup, []);
+      byMeetup.get(entry.meetup).push(entry);
+    }
+    return [...byMeetup]
+      .map(
+        ([m, list]) => `<section class="appearances">
+        <h2 class="appearances__title"><a href="${hrefMeetup(m)}">${esc(m.title)}</a> <span class="appearances__date">${esc(dateText(m))}</span></h2>
+        <ul class="tracks">${list.map((entry) => trackRow(entry.track, { index: entry.index, meetup: m, showPosition: false })).join("")}</ul>
+      </section>`
+      )
+      .join("");
+  }
+
+  /** A genre's or a country's page: its artists, then its songs by meetup. */
+  function groupPage(group, title, back, backLabel) {
+    return `${demoBanner()}<article class="group-page">
+      <a class="back" href="${back}">${ICON.back}${esc(backLabel)}</a>
+      <header class="page-head">
+        <h1 class="display page-title">${esc(title)}</h1>
+        <p class="meta">${esc(T.groupMeta(T.songs(group.entries.length), T.artistsN(group.artists.length), T.meetupsN(group.meetupCount)))}</p>
+      </header>
+      <section class="related" aria-labelledby="related-title">
+        <h2 class="related__title" id="related-title">${esc(T.artistsHeading)}</h2>
+        <ul class="namelist">${group.artists.map((a) => `<li><a href="${hrefArtist(a)}">${esc(a.name)}</a></li>`).join("")}</ul>
+      </section>
+      ${songsByMeetup(group.entries)}
+    </article>`;
+  }
+
+  function viewGenre(key) {
+    const g = model.genreByKey.get(String(key).toLowerCase());
+    if (!g) return viewNotFound();
+    const title = genreLabel(g.name);
+    return { title, html: groupPage(g, title, "#/genrer", T.allGenresShort) };
+  }
+
+  function viewCountry(key) {
+    const c = model.countryByKey.get(String(key).toLowerCase());
+    if (!c) return viewNotFound();
+    const title = countryName(c.code);
+    return { title, html: groupPage(c, title, "#/lander", T.allCountriesShort) };
+  }
+
+  /** An artist's country and genres, each a link to its page. */
+  function artistFacts(a) {
+    const parts = [];
+    const country = a.country ? model.countryByKey.get(a.country.toLowerCase()) : null;
+    if (country) parts.push(T.fromCountry(`<a href="${hrefCountry(country)}">${esc(countryName(country.code))}</a>`));
+    const genres = (a.genres || []).map((g) => model.genreByKey.get(g)).filter(Boolean);
+    if (genres.length) parts.push(`${genres.map((g, i) => `<a href="${hrefGenre(g)}">${esc(i ? g.name : genreLabel(g.name))}</a>`).join(", ")}.`);
+    return parts.length ? `<p class="meta artist__facts">${parts.join(" ")}</p>` : "";
   }
 
   function viewNoData() {
@@ -851,7 +1447,7 @@
       <nav class="topnav" aria-label="${esc(T.mainNav)}">
         <a href="#/" data-nav="home">${esc(T.tabs.home)}</a>
         <a href="#/artister" data-nav="artists">${esc(T.tabs.artists)}</a>
-        <a href="#/om" data-nav="about">${esc(T.tabs.about)}</a>
+        <a href="#/statistik" data-nav="stats">${esc(T.tabs.stats)}</a>
       </nav>
       ${
         hasMeetups
@@ -867,8 +1463,8 @@
     const tabs = [
       ["home", "#/", ICON.record],
       ["artists", "#/artister", ICON.mic],
+      ["stats", "#/statistik", ICON.chart],
       ["search", "#/sok", ICON.search],
-      ["about", "#/om", ICON.info],
     ];
     el.tabbar.setAttribute("aria-label", T.mainNav);
     el.tabbar.innerHTML = tabs.map(([key, href, icon]) => `<a href="${href}" data-nav="${key}">${icon}<span>${esc(T.tabs[key])}</span></a>`).join("");
@@ -877,7 +1473,20 @@
     el.player.setAttribute("aria-label", T.playerTitle);
   }
 
-  const SECTION = { home: "home", meetup: "home", artists: "artists", artist: "artists", search: "search", about: "about" };
+  const SECTION = {
+    home: "home",
+    meetup: "home",
+    artists: "artists",
+    artist: "artists",
+    stats: "stats",
+    years: "stats",
+    year: "stats",
+    genres: "stats",
+    genre: "stats",
+    countries: "stats",
+    country: "stats",
+    search: "search",
+  };
   function updateNav(name) {
     const section = SECTION[name];
     document.querySelectorAll("[data-nav]").forEach((link) => {
@@ -946,8 +1555,13 @@
     if (parts[0] === "traff" && parts[1]) return { name: "meetup", id: parts[1] };
     if (parts[0] === "artister") return { name: "artists" };
     if (parts[0] === "artist" && parts[1]) return { name: "artist", key: parts[1] };
+    if (parts[0] === "statistik") return { name: "stats" };
+    if (parts[0] === "ar") return parts[1] ? { name: "year", key: parts[1] } : { name: "years" };
+    if (parts[0] === "genrer") return { name: "genres" };
+    if (parts[0] === "genre" && parts[1]) return { name: "genre", key: parts[1] };
+    if (parts[0] === "lander") return { name: "countries" };
+    if (parts[0] === "land" && parts[1]) return { name: "country", key: parts[1] };
     if (parts[0] === "sok") return { name: "search", q: params.get("q") || "" };
-    if (parts[0] === "om") return { name: "about" };
     return { name: "notfound" };
   }
 
@@ -959,12 +1573,18 @@
   function render({ keepScroll = false } = {}) {
     const route = parseRoute();
     let view;
-    if (route.name === "about") view = viewAbout();
-    else if (!hasMeetups) view = viewNoData();
+    if (!hasMeetups) view = viewNoData();
     else if (route.name === "home") view = viewHome();
     else if (route.name === "meetup") view = viewMeetup(route.id);
     else if (route.name === "artists") view = viewArtists();
     else if (route.name === "artist") view = viewArtist(route.key);
+    else if (route.name === "stats") view = viewStats();
+    else if (route.name === "years") view = viewYears();
+    else if (route.name === "year") view = viewYear(route.key);
+    else if (route.name === "genres") view = viewGenres();
+    else if (route.name === "genre") view = viewGenre(route.key);
+    else if (route.name === "countries") view = viewCountries();
+    else if (route.name === "country") view = viewCountry(route.key);
     else if (route.name === "search") view = viewSearch(route.q);
     else view = viewNotFound();
 
@@ -1191,7 +1811,7 @@
       const label = button.dataset.label || "";
       button.setAttribute("aria-label", playing ? T.pause(label) : T.play(label));
       const text = button.querySelector(".btn__label");
-      if (text) text.textContent = playing ? T.pauseList : T.playList;
+      if (text) text.textContent = playing ? button.dataset.pauseText || T.pauseList : button.dataset.playText || T.playList;
       const row = button.closest(".track");
       if (row) row.classList.toggle("is-current", current);
     });

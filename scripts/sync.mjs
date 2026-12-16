@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /*
  * Fetches the meetup playlists (names starting with "!") from your Spotify library and
- * writes them to data/musiktraffar.js, which the site reads. Run it on your computer:
+ * writes them to data/musiktraffar.js, which the site reads. If sync.config.json names an
+ * all-songs playlist, it also keeps that playlist in your Spotify account up to date with
+ * every song from the meetups. With musicbrainzContact set, it also looks up the artists'
+ * genres and countries in MusicBrainz. Run it on your computer:
  *
  *   npm run sync               fetch and write the dataset
- *   npm run sync -- --full     fetch every playlist again, also the unchanged ones
+ *   npm run sync -- --full     fetch every playlist again, also the unchanged ones, and look up
+ *                              every artist's genres and country again
  *   npm run sync -- --login    log in to Spotify again
  *   npm run sync -- --logout   forget the saved Spotify login
  *
@@ -17,17 +21,22 @@ import { randomBytes, createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { MusicBrainz, MusicBrainzError, lookUpArtists } from "./musicbrainz.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG_FILE = path.join(ROOT, "sync.config.json");
 const TOKEN_FILE = path.join(ROOT, ".spotify-token.json");
 
-const SCOPES = "playlist-read-private playlist-read-collaborative";
+const READ_SCOPES = ["playlist-read-private", "playlist-read-collaborative"];
+// Only asked for when the all-songs playlist is on. It's public, so friends can save it.
+const WRITE_SCOPES = ["playlist-modify-public"];
 const AUTH_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
 const API_BASE = "https://api.spotify.com/v1";
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_ITEMS_PER_REQUEST = 100; // Spotify's limit when adding or setting a playlist's items.
+const ALL_SONGS_DESCRIPTION = "Alla låtar från musikträffarna, med den senaste träffen först.";
 
 export const FORMAT_VERSION = 1;
 export const DATA_GLOBAL = "MUSIKTRAFFAR_DATA";
@@ -256,10 +265,33 @@ function byDateThenName(a, b) {
   return a.name.localeCompare(b.name, "sv");
 }
 
-export function makeDataset(meetups, { prefix = "!", generatedAt = new Date().toISOString(), demo = false } = {}) {
-  const data = { version: FORMAT_VERSION, generatedAt, prefix, meetups: meetups.slice().sort(byDateThenName) };
+export function makeDataset(meetups, { prefix = "!", generatedAt = new Date().toISOString(), demo = false, allSongs = null, artistInfo = null } = {}) {
+  const data = { version: FORMAT_VERSION, generatedAt, prefix };
+  if (allSongs) data.allSongs = allSongs;
+  data.meetups = meetups.slice().sort(byDateThenName);
+  if (artistInfo && Object.keys(artistInfo).length) data.artistInfo = artistInfo;
   if (demo) data.demo = true;
   return data;
+}
+
+/** The Spotify IDs of every artist in the meetups, each once. Local files have none. */
+export function artistIds(meetups) {
+  const ids = new Set();
+  for (const meetup of meetups || []) {
+    for (const track of meetup.tracks || []) {
+      if (!track || track.isLocal) continue;
+      for (const artist of track.artists || []) if (artist && artist.id) ids.add(artist.id);
+    }
+  }
+  return [...ids].sort();
+}
+
+/** The entries of `info` for the given artists, or null when there are none. */
+export function artistInfoFor(info, ids) {
+  if (!info || typeof info !== "object") return null;
+  const kept = {};
+  for (const id of ids) if (info[id]) kept[id] = info[id];
+  return Object.keys(kept).length ? kept : null;
 }
 
 export function serialize(data) {
@@ -282,10 +314,106 @@ export function parseDataset(text) {
   }
 }
 
-/** True when two datasets hold the same meetups (the time of the sync is ignored). */
+/** True when two datasets hold the same meetups, all-songs playlist and artist details (the time of the sync is ignored). */
 export function sameContent(a, b) {
-  const strip = (data) => JSON.stringify({ version: data.version, prefix: data.prefix, demo: Boolean(data.demo), meetups: data.meetups });
+  const strip = (data) =>
+    JSON.stringify({
+      version: data.version,
+      prefix: data.prefix,
+      demo: Boolean(data.demo),
+      allSongs: data.allSongs || null,
+      meetups: data.meetups,
+      artistInfo: data.artistInfo || null,
+    });
   return strip(a) === strip(b);
+}
+
+/* ------------------------------------------------------------------------ *
+ * The all-songs playlist
+ * ------------------------------------------------------------------------ */
+
+const PLAYABLE_URI = /^spotify:(track|episode):[A-Za-z0-9]+$/;
+
+/** True when the scopes Spotify granted (a space-separated list) include every needed one. */
+export function hasScopes(granted, needed) {
+  const have = new Set(String(granted || "").split(/\s+/).filter(Boolean));
+  return needed.every((scope) => have.has(scope));
+}
+
+/**
+ * The songs for the all-songs playlist: every song once, where it was first played, with the
+ * newest meetup first. A song played again at a later meetup stays where it first appeared,
+ * so a new meetup only ever adds songs at the top. Local files can't be added to a playlist.
+ */
+export function allSongsUris(meetups) {
+  const seen = new Set();
+  const blocks = [];
+  for (const meetup of (meetups || []).slice().sort(byDateThenName)) {
+    const block = [];
+    for (const track of meetup.tracks || []) {
+      if (!track || track.isLocal || !PLAYABLE_URI.test(track.uri || "") || seen.has(track.uri)) continue;
+      seen.add(track.uri);
+      block.push(track.uri);
+    }
+    blocks.push(block);
+  }
+  return blocks.reverse().flat();
+}
+
+/**
+ * What to change so the playlist holds the wanted songs. When the wanted list is the current one
+ * with new songs on top, only those are added, so the songs already there keep their date added.
+ */
+export function planAllSongs(current, wanted) {
+  const matches = (offset) => current.every((uri, i) => uri === wanted[offset + i]);
+  if (current.length === wanted.length && matches(0)) return { kind: "same", uris: [] };
+  const added = wanted.length - current.length;
+  if (added > 0 && matches(added)) return { kind: "prepend", uris: wanted.slice(0, added) };
+  return { kind: "replace", uris: wanted.slice() };
+}
+
+/** The list in parts of at most `size` items. */
+export function chunks(list, size = MAX_ITEMS_PER_REQUEST) {
+  const parts = [];
+  for (let i = 0; i < list.length; i += size) parts.push(list.slice(i, i + size));
+  return parts;
+}
+
+/**
+ * The calls to the playlist's items that carry out a plan. A POST with a position inserts
+ * there, a POST without one appends, and a PUT replaces every item.
+ */
+export function allSongsCalls(plan) {
+  if (plan.kind === "prepend") {
+    // Each part goes in after the parts before it, so the new songs keep their order.
+    return chunks(plan.uris).map((uris, i) => ({ method: "POST", body: { uris, position: i * MAX_ITEMS_PER_REQUEST } }));
+  }
+  if (plan.kind === "replace") {
+    const [first = [], ...rest] = chunks(plan.uris);
+    return [{ method: "PUT", body: { uris: first } }, ...rest.map((uris) => ({ method: "POST", body: { uris } }))];
+  }
+  return [];
+}
+
+/**
+ * The all-songs playlist among the user's playlists: the one from the last sync if it's still
+ * there, else the first one with the configured name. Only playlists the user owns count.
+ */
+export function findAllSongsPlaylist(playlists, { userId, previousId = null, name }) {
+  const owned = (playlists || []).filter((p) => p && p.id && p.owner && p.owner.id === userId);
+  return (previousId && owned.find((p) => p.id === previousId)) || owned.find((p) => p.name === name) || null;
+}
+
+/** What the site needs to show the all-songs playlist. */
+export function allSongsEntry(playlist, tracks) {
+  return {
+    id: playlist.id,
+    name: playlist.name || "",
+    url: playlist.external_urls?.spotify || null,
+    uri: playlist.uri || `spotify:playlist:${playlist.id}`,
+    public: typeof playlist.public === "boolean" ? playlist.public : null,
+    tracks,
+  };
 }
 
 /* ------------------------------------------------------------------------ *
@@ -304,7 +432,15 @@ async function loadConfig() {
     redirectUri: String(file.redirectUri || "http://127.0.0.1:8888/callback").trim(),
     prefix: String(file.prefix || "!"),
     output: path.resolve(ROOT, file.output || "data/musiktraffar.js"),
+    // The name of the all-songs playlist. Empty or missing turns it off.
+    allSongsName: typeof file.allSongsPlaylist === "string" ? file.allSongsPlaylist.trim() : "",
+    // How MusicBrainz can reach whoever runs the sync. Empty or missing turns genres and countries off.
+    musicbrainzContact: typeof file.musicbrainzContact === "string" ? file.musicbrainzContact.trim() : "",
   };
+  if (config.allSongsName && config.allSongsName.startsWith(config.prefix)) {
+    throw new Error(`allSongsPlaylist in ${relative(CONFIG_FILE)} can't start with "${config.prefix}", or the sync would read it as a meetup.`);
+  }
+  config.scopes = config.allSongsName ? [...READ_SCOPES, ...WRITE_SCOPES] : READ_SCOPES;
   let redirect;
   try {
     redirect = new URL(config.redirectUri);
@@ -328,14 +464,14 @@ async function readTokens() {
   }
 }
 
-async function saveTokens(config, body, previousRefreshToken) {
+async function saveTokens(config, body, previous) {
   const tokens = {
     clientId: config.clientId,
     accessToken: body.access_token,
     // A refresh response doesn't always include a new refresh token; then the old one stays valid.
-    refreshToken: body.refresh_token || previousRefreshToken || null,
+    refreshToken: body.refresh_token || (previous && previous.refreshToken) || null,
     expiresAt: Date.now() + (Number(body.expires_in) || 3600) * 1000,
-    scope: body.scope || "",
+    scope: body.scope || (previous && previous.scope) || "",
   };
   await writeFile(TOKEN_FILE, JSON.stringify(tokens, null, 2) + "\n", { mode: 0o600 });
   await chmod(TOKEN_FILE, 0o600);
@@ -364,11 +500,17 @@ async function tokenRequest(params) {
 async function accessToken(config, { forceLogin = false, forceRefresh = false } = {}) {
   let saved = forceLogin ? null : await readTokens();
   if (saved && saved.clientId !== config.clientId) saved = null;
+  if (saved && !hasScopes(saved.scope, config.scopes)) {
+    const missing = config.scopes.filter((scope) => !hasScopes(saved.scope, [scope]));
+    const why = missing.every((scope) => WRITE_SCOPES.includes(scope)) ? ", which the all-songs playlist needs" : "";
+    console.log(`The saved Spotify login doesn't include the permission ${missing.join(", ")}${why}, so you need to log in again.`);
+    saved = null;
+  }
   if (saved && !forceRefresh && saved.accessToken && saved.expiresAt - 60_000 > Date.now()) return saved.accessToken;
   if (saved && saved.refreshToken) {
     try {
       const body = await tokenRequest({ grant_type: "refresh_token", refresh_token: saved.refreshToken, client_id: config.clientId });
-      return (await saveTokens(config, body, saved.refreshToken)).accessToken;
+      return (await saveTokens(config, body, saved)).accessToken;
     } catch (err) {
       if (err.code === "invalid_grant") {
         console.log("The saved Spotify login has expired, so you need to log in again.");
@@ -425,7 +567,7 @@ async function browserLogin(config) {
       response_type: "code",
       redirect_uri: config.redirectUri,
       state,
-      scope: SCOPES,
+      scope: config.scopes.join(" "),
       code_challenge_method: "S256",
       code_challenge: challenge,
     });
@@ -493,7 +635,7 @@ async function browserLogin(config) {
  * Calling the Web API
  * ------------------------------------------------------------------------ */
 
-class Session {
+export class Session {
   constructor(config) {
     this.config = config;
     this.token = null;
@@ -504,19 +646,28 @@ class Session {
     this.token = await accessToken(this.config, { forceLogin });
   }
 
-  async get(pathOrUrl) {
+  get(pathOrUrl) {
+    return this.request("GET", pathOrUrl);
+  }
+
+  /** Calls the Web API. `body`, when given, is sent as JSON. */
+  async request(method, pathOrUrl, body) {
     const url = pathOrUrl.startsWith("https://") ? pathOrUrl : API_BASE + pathOrUrl;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
       let response;
       try {
-        response = await fetch(url, { headers: { Authorization: `Bearer ${this.token}` } });
+        response = await fetch(url, {
+          method,
+          headers: { Authorization: `Bearer ${this.token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
       } catch {
         throw new SpotifyError("Couldn't reach Spotify (api.spotify.com). Check the connection.");
       }
-      if (response.ok) return response.json();
-      const body = await response.json().catch(() => ({}));
-      const message = body?.error?.message || response.statusText;
+      if (response.ok) return response.status === 204 ? {} : response.json().catch(() => ({}));
+      const reply = await response.json().catch(() => ({}));
+      const message = reply?.error?.message || response.statusText;
       if (response.status === 401 && !refreshed) {
         refreshed = true;
         this.token = await accessToken(this.config, { forceRefresh: true });
@@ -525,7 +676,7 @@ class Session {
       if (response.status === 429) {
         const retryAfter = Number(response.headers.get("retry-after"));
         const wait = Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : 1;
-        if (body?.error?.reason === "QUOTA_EXCEEDED") {
+        if (reply?.error?.reason === "QUOTA_EXCEEDED") {
           throw new SpotifyError(`Spotify's request quota is used up for now. Try again in about ${Math.max(1, Math.ceil(wait / 60))} minutes.`, { status: 429 });
         }
         if (attempt >= MAX_RATE_LIMIT_RETRIES) throw new SpotifyError("Spotify keeps asking the sync to slow down. Try again in a minute.", { status: 429 });
@@ -588,10 +739,76 @@ async function writeDataset(file, data) {
   await writeFile(file, serialize(data), "utf8");
 }
 
+/**
+ * Creates the all-songs playlist when it's missing and brings its songs up to date.
+ * Returns what the dataset says about it, or null when there's nothing to show.
+ */
+export async function updateAllSongs(session, config, found, meetups, previous) {
+  const wanted = allSongsUris(meetups);
+  let playlist = found;
+  try {
+    console.log("");
+    if (!playlist) {
+      playlist = await session.request("POST", "/me/playlists", { name: config.allSongsName, description: ALL_SONGS_DESCRIPTION, public: true });
+      if (!playlist || !playlist.id) throw new SpotifyError("Spotify didn't return the new playlist.");
+    }
+    const current = found
+      ? (await session.playlistItems(playlist.id)).map((entry) => entry && (entry.item || entry.track)).map((item) => item && item.uri).filter(Boolean)
+      : [];
+    const plan = planAllSongs(current, wanted);
+    const items = `/playlists/${encodeURIComponent(playlist.id)}/items`;
+    for (const call of allSongsCalls(plan)) await session.request(call.method, items, call.body);
+    const name = playlist.name || config.allSongsName;
+    if (!found) console.log(`Created the playlist "${name}" in your Spotify account, with ${wanted.length} songs.`);
+    else if (plan.kind === "prepend") console.log(`Added ${plan.uris.length} songs at the top of "${name}", which now has ${wanted.length}.`);
+    else if (plan.kind === "replace") console.log(`Updated "${name}": ${wanted.length} songs.`);
+    else console.log(`"${name}" is up to date: ${wanted.length} songs.`);
+    return allSongsEntry(playlist, wanted.length);
+  } catch (err) {
+    if (!(err instanceof SpotifyError)) throw err;
+    console.warn(`The all-songs playlist couldn't be updated. ${err.message}`);
+    if (err.status === 403) console.warn(`The sync can only change it while it's public and owned by the account you log in with.`);
+    const kept = previous?.allSongs && playlist && previous.allSongs.id === playlist.id ? previous.allSongs : null;
+    if (kept) console.warn("The site keeps showing it as it was after the last sync.");
+    return kept;
+  }
+}
+
+/**
+ * The artists' genres and countries from MusicBrainz, or null when that's turned off. If
+ * MusicBrainz can't be reached, the details from the last sync are kept.
+ */
+export async function artistDetails(config, meetups, previous, full, { client = null } = {}) {
+  const ids = artistIds(meetups);
+  const old = previous?.artistInfo || null;
+  console.log("");
+  if (!config.musicbrainzContact) {
+    console.log(`Genres and countries are off. To look them up in MusicBrainz, set musicbrainzContact in ${relative(CONFIG_FILE)}.`);
+    return null;
+  }
+  try {
+    client = client || new MusicBrainz({ contact: config.musicbrainzContact });
+    const { info, checked, found } = await lookUpArtists(client, ids, old, { full });
+    const entries = Object.values(info);
+    const countries = entries.filter((entry) => entry.country).length;
+    const genres = entries.filter((entry) => entry.genres).length;
+    console.log(`MusicBrainz: looked up ${checked} of ${ids.length} artists and found ${found}.`);
+    console.log(`Known for the ${ids.length} artists: a country for ${countries}, genres for ${genres}.`);
+    return entries.length ? info : null;
+  } catch (err) {
+    if (!(err instanceof MusicBrainzError)) throw err;
+    console.warn(`Genres and countries couldn't be fetched from MusicBrainz. ${err.message}`);
+    const kept = artistInfoFor(old, ids);
+    if (kept) console.warn("The site keeps the ones from the last sync.");
+    return kept;
+  }
+}
+
 const HELP = `Fetches the meetup playlists from Spotify and writes the dataset for the site.
 
   npm run sync               fetch and write the dataset
-  npm run sync -- --full     fetch every playlist again, also the unchanged ones
+  npm run sync -- --full     fetch every playlist again, also the unchanged ones, and look up
+                             every artist's genres and country again
   npm run sync -- --login    log in to Spotify again
   npm run sync -- --logout   forget the saved Spotify login`;
 
@@ -628,11 +845,16 @@ async function main(argv) {
   const me = await session.get("/me");
   console.log(`Logged in to Spotify as ${me.display_name || me.id}.`);
 
-  const previous = await readDataset(config.output);
-  const reusable = previous && !previous.demo && !flags.has("--full") ? new Map(previous.meetups.map((m) => [m.id, m])) : new Map();
+  const read = await readDataset(config.output);
+  const previous = read && !read.demo ? read : null;
+  const reusable = previous && !flags.has("--full") ? new Map(previous.meetups.map((m) => [m.id, m])) : new Map();
 
   const playlists = await session.allPages("/me/playlists?limit=50");
-  const chosen = selectMeetupPlaylists(playlists, config.prefix);
+  const allSongsPlaylist = config.allSongsName
+    ? findAllSongsPlaylist(playlists, { userId: me.id, previousId: previous?.allSongs?.id || null, name: config.allSongsName })
+    : null;
+  // The all-songs playlist is never a meetup, even if it's renamed to start with the prefix.
+  const chosen = selectMeetupPlaylists(playlists, config.prefix).filter((playlist) => playlist.id !== allSongsPlaylist?.id);
   console.log(`Found ${chosen.length} meetup playlists (names starting with "${config.prefix}") among ${playlists.filter(Boolean).length} in your library.`);
 
   const meetups = [];
@@ -660,8 +882,10 @@ async function main(argv) {
     }
   }
 
-  const dataset = makeDataset(meetups, { prefix: config.prefix });
-  if (previous && !previous.demo && sameContent(previous, dataset)) {
+  const allSongs = config.allSongsName ? await updateAllSongs(session, config, allSongsPlaylist, meetups, previous) : null;
+  const artistInfo = await artistDetails(config, meetups, previous, flags.has("--full"));
+  const dataset = makeDataset(meetups, { prefix: config.prefix, allSongs, artistInfo });
+  if (previous && sameContent(previous, dataset)) {
     console.log("\nNothing has changed since the last sync, so the dataset was left as it was.");
     return;
   }

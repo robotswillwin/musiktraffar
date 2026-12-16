@@ -10,7 +10,18 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildMeetup, latestAdded, makeDataset, normalizeEntry, parseDataset, selectMeetupPlaylists, serialize } from "./sync.mjs";
+import {
+  allSongsEntry,
+  allSongsUris,
+  artistIds,
+  buildMeetup,
+  latestAdded,
+  makeDataset,
+  normalizeEntry,
+  parseDataset,
+  selectMeetupPlaylists,
+  serialize,
+} from "./sync.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -232,6 +243,53 @@ const meetups = selectMeetupPlaylists(playlists, "!").map((playlist) => {
   return buildMeetup(playlist, entries.map(normalizeEntry).filter(Boolean), latestAdded(entries));
 });
 
+// The playlist with every song, which the real sync keeps up to date in Spotify.
+const allSongsId = demoId("pl");
+const allSongs = allSongsEntry(
+  {
+    id: allSongsId,
+    name: "Musikträffar – alla låtar",
+    public: true,
+    uri: `spotify:playlist:${allSongsId}`,
+    external_urls: { spotify: searchUrl("Musikträffar alla låtar") },
+  },
+  allSongsUris(meetups).length
+);
+
+// Made-up genres and countries, shaped like what the sync finds in MusicBrainz. About a third
+// of the artists stay unknown, as many do there. A hash of the name picks them, so adding them
+// leaves the rest of the sample data as it was.
+const GENRES = [
+  "indie pop", "indie rock", "dream pop", "synth-pop", "folk", "post-punk",
+  "shoegaze", "pop", "electronic", "singer-songwriter", "garage rock", "alternative rock",
+];
+const COUNTRY_BY_NAME = { "Øresund Østra": "DK", "Éloïse et les Fantômes": "FR", "Ümlaut & Ödla": "DE" };
+const ENGLISH_NAMES = /^(The |Velvet |Paper |Lantern |Static |Copper |Northbound |Ceramic |Wildflower )/;
+const ENGLISH_COUNTRIES = ["GB", "US", "US", "CA", "AU", "IE"];
+const NORDIC_COUNTRIES = ["SE", "SE", "SE", "SE", "SE", "NO", "FI", "IS"];
+
+function hash(text) {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return h >>> 0;
+}
+
+function sampleArtistInfo(ids) {
+  const info = {};
+  for (const a of artistObjects.values()) {
+    if (!ids.includes(a.id)) continue;
+    const h = hash(a.name);
+    if (h % 10 < 3) continue;
+    const countries = ENGLISH_NAMES.test(a.name) ? ENGLISH_COUNTRIES : NORDIC_COUNTRIES;
+    const entry = { mb: `sample-${a.id}`, country: COUNTRY_BY_NAME[a.name] || countries[(h >>> 4) % countries.length] };
+    const count = (h >>> 8) % 4;
+    const genres = [...new Set(Array.from({ length: count }, (_, i) => GENRES[(h >>> (11 + i * 5)) % GENRES.length]))];
+    if (genres.length) entry.genres = genres;
+    info[a.id] = entry;
+  }
+  return info;
+}
+
 async function main(argv) {
   let output = path.join(ROOT, "data/musiktraffar.js");
   try {
@@ -251,7 +309,8 @@ async function main(argv) {
     process.exitCode = 1;
     return;
   }
-  const dataset = makeDataset(meetups, { prefix: "!", demo: true });
+  const artistInfo = sampleArtistInfo(artistIds(meetups));
+  const dataset = makeDataset(meetups, { prefix: "!", demo: true, allSongs, artistInfo });
   await mkdir(path.dirname(output), { recursive: true });
   await writeFile(output, serialize(dataset), "utf8");
   const songs = dataset.meetups.reduce((sum, meetup) => sum + meetup.tracks.length, 0);

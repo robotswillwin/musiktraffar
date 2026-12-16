@@ -5,8 +5,11 @@ starts with `!` is a meetup. A sync script on your computer reads those playlist
 them to `data/musiktraffar.js`. You commit and push that file, GitHub Pages serves the site, and
 friends just open the link: no login, no Spotify account needed to browse.
 
-The site has a page per meetup, an index of every artist, a search across songs, artists,
-albums and meetups, Spotify's player for listening, and a link to Apple Music for every song.
+The site has a page per meetup, an index of every artist, statistics on the songs' genres,
+countries and release years, a search across songs, artists, albums and meetups, Spotify's
+player for listening, and a link to Apple Music for every song. The sync can also keep a
+playlist with every song in your Spotify account, which friends can save to get the new songs
+after each meetup.
 
 ## What's in the folder
 
@@ -16,9 +19,10 @@ albums and meetups, Spotify's player for listening, and a link to Apple Music fo
 | `config.js` | Site settings: language, Apple Music links, Spotify logo. |
 | `data/musiktraffar.js` | The dataset the site shows. Written by the sync (sample data until your first sync). |
 | `scripts/sync.mjs` | The Spotify sync. |
+| `scripts/musicbrainz.mjs` | Looks up the artists' genres and countries in MusicBrainz, for the sync. |
 | `scripts/demo-data.mjs` | Writes made-up sample data. |
-| `scripts/sync.test.mjs` | Tests for the sync. |
-| `sync.config.json` | Sync settings: Client ID, redirect URI, prefix, output file. |
+| `scripts/*.test.mjs` | Tests for the sync. Run them with `npm test`. |
+| `sync.config.json` | Sync settings: Client ID, redirect URI, prefix, output file, all-songs playlist, MusicBrainz contact. |
 | `assets/spotify-logo-white.svg` | Spotify's logo, shown in the footer (see below). |
 
 You need Node 20 or newer to run the sync (it was tested with Node 22).
@@ -54,9 +58,10 @@ npm run sync
 The first time, a browser opens so you can log in to Spotify. The login is then saved in
 `.spotify-token.json`, which git ignores. Treat that file like a password and never commit it.
 
-The sync reads the playlists you own or follow, keeps the ones whose names start with `!`
-and writes `data/musiktraffar.js`. Playlists that haven't changed since the last sync are
-reused instead of fetched again. If nothing changed at all, the file is left alone.
+The sync reads the playlists you own or follow, keeps the ones whose names start with `!`,
+looks up the artists' genres and countries in MusicBrainz (see below) and writes
+`data/musiktraffar.js`. Playlists that haven't changed since the last sync are reused instead
+of fetched again. If nothing changed at all, the file is left alone.
 
 Then publish the new data:
 
@@ -72,7 +77,8 @@ Other options:
 npm run sync -- --full
 ```
 
-fetches every playlist again, also the unchanged ones.
+fetches every playlist again, also the unchanged ones, and looks up every artist's genres and
+country again.
 
 ```bash
 npm run sync -- --login
@@ -86,12 +92,64 @@ npm run sync -- --logout
 
 forgets the saved login.
 
-### Dates
+### Dates and numbers
 
 Each meetup gets its date from the playlist name, for example `!Höstmörker 2024-10-12`,
 `!Covers 24.09.2022`, `!Sommarplågor 17 juni 2023` or `!Vårkänslor mars 2025`. Without a date
 in the name, the sync looks in the playlist description, and after that it uses the day the
 last song was added. The meetup page says when the date came from the songs.
+
+A meetup's number, as in *Träff 6*, comes from the number at the end of its name:
+`!Musikträff 06` is meetup 6. A name without a number at the end gets no number, and a date
+at the end doesn't count as one. The site shows the names without the `!`.
+
+### The all-songs playlist
+
+With `allSongsPlaylist` set in `sync.config.json`, the sync also keeps a playlist with every
+song from the meetups in your Spotify account. The site links to it under **Alla träffar**, so
+friends can save it in Spotify and get the new songs after each meetup.
+
+- The first sync after you turn it on asks you to log in again, because the sync now needs
+  permission to manage your public playlists. Then it creates the playlist. It's public, so it
+  shows on your Spotify profile and friends can open and save it.
+- Each song is in it once, where it was first played, with the newest meetup first. A new
+  meetup's songs are added at the top.
+- The sync decides which songs are in it: songs added or removed by hand are put back the way
+  the sync wants them at the next sync. Renaming it or changing its description in Spotify is
+  fine.
+- Local files can't be added to a Spotify playlist, so they're left out.
+- If you delete it in Spotify, the next sync creates a new one. To stop, remove
+  `allSongsPlaylist` from `sync.config.json`.
+
+### Genres and countries
+
+Spotify's Web API doesn't give apps like this one the genres or countries of artists, so the
+sync looks them up in [MusicBrainz](https://musicbrainz.org), the open music database. The
+site shows them in the numbers on the home page, on the **Statistik** page, on a page per genre
+and country, and on the artist pages.
+
+- An artist is found through the link to their Spotify page that MusicBrainz keeps. Artists
+  without that link stay unknown: nothing is guessed from names. The pages say how many
+  artists and songs are known.
+- The country is the one MusicBrainz gives for the artist. The genres are the artist's three
+  most voted genre tags in MusicBrainz, at most. A song counts in every genre and country of
+  its artists.
+- The sync asks MusicBrainz only about artists it hasn't found before, so a later sync also
+  finds artists who got a Spotify link in MusicBrainz since. `npm run sync -- --full` looks up
+  every artist again.
+- MusicBrainz asks every program that uses it to say how to reach whoever runs it, and turns
+  away more than one request a second from the same address. The sync sends the contact with
+  every request and waits between requests. The contact is `musicbrainzContact` in
+  `sync.config.json`: the repository's address, or an email address if you prefer.
+- If MusicBrainz can't be reached, the sync keeps the genres and countries from the last sync
+  and says so.
+- MusicBrainz shares the countries without restrictions (CC0) and the genres under
+  [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): non-commercial use,
+  with credit to MusicBrainz, and anything built on them shared under the same license. The
+  footer gives that credit when the site shows genres. MusicBrainz's terms are on
+  <https://musicbrainz.org/doc/About/Data_License>.
+- To turn it off, remove `musicbrainzContact` from `sync.config.json`. The next sync then drops
+  the genres and countries, and the site leaves them out.
 
 ## Publishing on GitHub Pages
 
@@ -151,6 +209,11 @@ published site.
   address with a port.
 - `prefix`: playlists whose names start with this are meetups. Default `!`.
 - `output`: where the dataset is written. Default `data/musiktraffar.js`.
+- `allSongsPlaylist`: the name of the all-songs playlist (see above). It can't start with the
+  prefix. Leave it out, or set it to `""`, to turn the playlist off.
+- `musicbrainzContact`: how MusicBrainz can reach whoever runs the sync, sent with every
+  request as MusicBrainz asks: a web address or an email address. Leave it out, or set it to
+  `""`, to turn genres and countries off.
 
 ## Spotify's rules for showing its content
 
@@ -165,8 +228,10 @@ Spotify's design guidelines apply to the site. In short:
   own above the credit sentence. If the file is missing, the footer shows only the sentence.
 - Album artwork is shown whole: not cropped, nothing on top of it, corners rounded 4 px on
   phones and 8 px on larger screens.
-- Song, artist, album and playlist names are shown as Spotify gives them (so meetups keep
-  their `!`), and every song links back to Spotify.
+- Song, artist and album names are shown as Spotify gives them, and every song links back to
+  Spotify. Meetup names are shown without their `!`, which departs from the guidelines: they
+  say playlist titles must be presented as Spotify provides them, and that content and
+  metadata must not be manipulated.
 - The guidelines also say Spotify content should never be seated next to content from similar
   services. That sentence sits in the part about showing content that Spotify recommends, so
   it may not be meant for a site like this one, but the Apple Music links do sit next to
@@ -177,5 +242,5 @@ Spotify's design guidelines apply to the site. In short:
 The site has no analytics and no cookies of its own. It saves only the visitor's language
 choice in the browser. The typeface comes from Google Fonts and the album artwork from
 Spotify. Spotify's player loads from open.spotify.com only when someone presses play, and
-then Spotify's privacy policy and cookie policy apply. The About page says the same to
-visitors.
+then Spotify's privacy policy and cookie policy apply. Genres and countries are looked up by
+the sync on your computer: visitors' browsers never contact MusicBrainz.

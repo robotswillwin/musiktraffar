@@ -10,6 +10,7 @@
   --surface-high: #2a2a2a;
   --accent: #1ed760; /* Spotify Green, as in Spotify's own green logo file */
   --accent-strong: #4bdf80;
+  --data: #1db954; /* Bars in charts: Spotify's green a step darker, so long bars don't glare */
   --text: #ffffff;
   --text-subdued: #b3b3b3;
   --line: rgba(255, 255, 255, 0.1);
@@ -865,6 +866,21 @@ mark {
   margin: 0;
 }
 
+/* The playlist with every song sits under the archive's heading, across its full width. */
+.allsongs {
+  flex-basis: 100%;
+  margin: 12px 0 8px;
+}
+
+.allsongs__text {
+  max-width: 52ch;
+  margin: 0;
+}
+
+.allsongs .actions {
+  margin-top: 16px;
+}
+
 .section-title {
   font-size: clamp(2.75rem, 11vw, 4.75rem);
 }
@@ -1228,6 +1244,398 @@ mark {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Release years                                                              */
+/* -------------------------------------------------------------------------- */
+
+.decade__title {
+  position: sticky;
+  top: var(--sticky-top);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 18px 0 8px;
+  background: var(--bg);
+}
+
+.decade__name {
+  color: var(--text-subdued);
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: 2.5rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.decade__count {
+  color: var(--text-subdued);
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+.decade__more {
+  margin: 0 0 16px;
+}
+
+.yearbars {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+/* One row per year: the year, then a bar from a shared baseline with its count at the tip. */
+.yearbar {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .yearbar:hover {
+    background: var(--surface);
+  }
+
+  .yearbar:hover .yearbar__year {
+    color: var(--accent);
+  }
+}
+
+.yearbar__year {
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.yearbar__track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Square where it starts, rounded 4px where the value ends. The count needs 2.5rem at the tip. */
+.yearbar__bar {
+  flex: none;
+  width: calc(var(--share) * (100% - 2.5rem));
+  min-width: 3px;
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--data);
+}
+
+.yearbar__count {
+  color: var(--text-subdued);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-page .page-title {
+  font-size: clamp(5rem, 34vw, 13rem);
+}
+
+@media (min-width: 900px) {
+  .decade {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 760px);
+    column-gap: 32px;
+    padding-top: 36px;
+  }
+
+  .decade__title {
+    top: calc(var(--sticky-top) + 24px);
+    flex-direction: column;
+    align-self: start;
+    padding: 0;
+    background: none;
+  }
+
+  .decade__name {
+    font-size: 3rem;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Statistics: the numbers, ranked bars, genres and countries                 */
+/* -------------------------------------------------------------------------- */
+
+/* The meetups in numbers: three to a row on a phone, all in one row on a wide screen. */
+.dashboard__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 12px;
+  margin: 12px 0 0;
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.dashboard__list[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.stat__value {
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: 2.75rem;
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat__label {
+  color: var(--text-subdued);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+/* The numbers that lead somewhere are underlined, like links in running text. */
+a.stat .stat__label {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+
+a.stat:hover .stat__value {
+  color: var(--accent);
+}
+
+a.stat:hover .stat__label {
+  color: var(--text);
+}
+
+@media (min-width: 900px) {
+  .dashboard__list,
+  .dashboard__list[data-count="4"] {
+    grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+    gap: 0;
+    margin-top: 16px;
+    padding: 22px 0 24px;
+  }
+
+  .dashboard__list li + li {
+    padding-left: 20px;
+    border-left: 1px solid var(--line);
+  }
+
+  .stat__value {
+    font-size: 3.5rem;
+  }
+}
+
+.stats-page .dashboard__list {
+  margin-top: 0;
+}
+
+/* A section of the statistics page: its heading above on a phone, beside it on a wide screen. */
+.stat-section {
+  margin-top: 36px;
+}
+
+.stat-section__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+}
+
+.stat-section__name {
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.stat-section__sub {
+  color: var(--text-subdued);
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+.stat-section__lede {
+  margin: 0 0 8px;
+}
+
+@media (min-width: 900px) {
+  .stat-section {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 760px);
+    column-gap: 32px;
+    margin-top: 0;
+    padding: 36px 0 8px;
+  }
+
+  .stat-section__title {
+    position: sticky;
+    top: calc(var(--sticky-top) + 24px);
+    flex-direction: column;
+    align-self: start;
+    margin: 0;
+  }
+
+  .stat-section__name {
+    font-size: 3rem;
+  }
+}
+
+/* Ranked bars on one shared scale: the name, then a bar from a shared baseline with its
+   count at the tip. On a phone the name sits above its bar, so long names stay whole. */
+.rankbars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rankbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 4px;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.rankbar__label {
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.rankbar__track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Square where it starts, rounded 4px where the value ends. The count needs 3rem at the tip. */
+.rankbar__bar {
+  flex: none;
+  width: calc(var(--share) * (100% - 3rem));
+  min-width: 3px;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--data);
+}
+
+.rankbar__count {
+  color: var(--text-subdued);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  a.rankbar:hover {
+    background: var(--surface);
+  }
+
+  a.rankbar:hover .rankbar__label {
+    color: var(--accent);
+  }
+}
+
+@media (min-width: 600px) {
+  .rankbar {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+    padding: 4px 8px;
+  }
+
+  .rankbar__bar {
+    height: 12px;
+  }
+}
+
+.rank-foot {
+  margin-top: 16px;
+}
+
+/* Records: a short label over each song. */
+.records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-item + .record-item {
+  margin-top: 18px;
+}
+
+.record-item__label {
+  margin: 0;
+  color: var(--text-subdued);
+  font-size: 0.875rem;
+}
+
+/* An artist's country and genres, under the name. */
+.artist__facts {
+  margin-top: 6px;
+}
+
+.artist__facts a,
+.namelist a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.artist__facts a:hover,
+.namelist a:hover {
+  text-decoration: underline;
+}
+
+/* A genre's or a country's artists, as a list in running text. */
+.related {
+  max-width: 760px;
+  margin-bottom: 8px;
+}
+
+.related__title {
+  margin: 0 0 6px;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1.15;
+}
+
+.namelist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-subdued);
+  line-height: 1.6;
+}
+
+.namelist li {
+  display: inline;
+}
+
+.namelist li:not(:last-child)::after {
+  content: ", ";
+}
+
+/* -------------------------------------------------------------------------- */
 /* Search                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -1334,37 +1742,8 @@ mark {
 }
 
 /* -------------------------------------------------------------------------- */
-/* About, notices and the footer                                             */
+/* Notices and the footer                                                     */
 /* -------------------------------------------------------------------------- */
-
-.prose {
-  max-width: 62ch;
-}
-
-.prose .lede {
-  margin: 0 0 14px;
-  font-size: 1.1875rem;
-}
-
-.prose h2 {
-  margin: 36px 0 8px;
-  font-stretch: 75%;
-  font-weight: 700;
-  font-size: 1.5rem;
-  line-height: 1.15;
-}
-
-.prose p {
-  margin: 0 0 14px;
-}
-
-.prose a {
-  color: var(--accent);
-}
-
-.prose a:hover {
-  color: var(--accent-strong);
-}
 
 .notice {
   padding-top: 48px;
