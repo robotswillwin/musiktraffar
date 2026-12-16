@@ -30,6 +30,8 @@ const TOKEN_FILE = path.join(ROOT, ".spotify-token.json");
 const READ_SCOPES = ["playlist-read-private", "playlist-read-collaborative"];
 // Only asked for when the all-songs playlist is on. It's public, so friends can save it.
 const WRITE_SCOPES = ["playlist-modify-public"];
+// Only asked for when the playlist of songs not played yet is on (npm run saknade). It's private.
+const PRIVATE_WRITE_SCOPES = ["playlist-modify-private"];
 const AUTH_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
 const API_BASE = "https://api.spotify.com/v1";
@@ -420,15 +422,21 @@ export function allSongsEntry(playlist, tracks) {
  * Settings and the saved login
  * ------------------------------------------------------------------------ */
 
-async function loadConfig() {
+/** The settings in sync.config.json. npm run sync and npm run saknade share them, and the login. */
+export async function loadConfig() {
   let file = {};
   try {
     file = JSON.parse(await readFile(CONFIG_FILE, "utf8"));
   } catch (err) {
     if (err.code !== "ENOENT") throw new Error(`Couldn't read ${relative(CONFIG_FILE)}: ${err.message}`);
   }
+  return makeConfig(file);
+}
+
+/** The settings from the parsed sync.config.json, with the defaults filled in and checked. */
+export function makeConfig(file = {}, env = process.env) {
   const config = {
-    clientId: String(process.env.SPOTIFY_CLIENT_ID || file.clientId || "").trim(),
+    clientId: String(env.SPOTIFY_CLIENT_ID || file.clientId || "").trim(),
     redirectUri: String(file.redirectUri || "http://127.0.0.1:8888/callback").trim(),
     prefix: String(file.prefix || "!"),
     output: path.resolve(ROOT, file.output || "data/musiktraffar.js"),
@@ -436,11 +444,24 @@ async function loadConfig() {
     allSongsName: typeof file.allSongsPlaylist === "string" ? file.allSongsPlaylist.trim() : "",
     // How MusicBrainz can reach whoever runs the sync. Empty or missing turns genres and countries off.
     musicbrainzContact: typeof file.musicbrainzContact === "string" ? file.musicbrainzContact.trim() : "",
+    // How the names of the playlists you work on before the meetups start, for npm run saknade.
+    workPrefix: String(file.workPrefix || "+"),
+    // The name of the private playlist of their songs not played yet. Empty or missing turns it off.
+    unplayedName: typeof file.unplayedPlaylist === "string" ? file.unplayedPlaylist.trim() : "",
   };
   if (config.allSongsName && config.allSongsName.startsWith(config.prefix)) {
     throw new Error(`allSongsPlaylist in ${relative(CONFIG_FILE)} can't start with "${config.prefix}", or the sync would read it as a meetup.`);
   }
-  config.scopes = config.allSongsName ? [...READ_SCOPES, ...WRITE_SCOPES] : READ_SCOPES;
+  if (config.workPrefix.startsWith(config.prefix) || config.prefix.startsWith(config.workPrefix)) {
+    throw new Error(`prefix and workPrefix in ${relative(CONFIG_FILE)} can't start the same way, or a playlist could be both a meetup and a work playlist.`);
+  }
+  const clash = [config.prefix, config.workPrefix].find((start) => config.unplayedName && config.unplayedName.startsWith(start));
+  if (clash) {
+    const as = clash === config.prefix ? "a meetup" : "a work playlist";
+    throw new Error(`unplayedPlaylist in ${relative(CONFIG_FILE)} can't start with "${clash}", or it would be read as ${as}.`);
+  }
+  // One login for both commands: each asks for what either of them needs, so neither has to log in again after the other.
+  config.scopes = [...READ_SCOPES, ...(config.allSongsName ? WRITE_SCOPES : []), ...(config.unplayedName ? PRIVATE_WRITE_SCOPES : [])];
   let redirect;
   try {
     redirect = new URL(config.redirectUri);
@@ -502,7 +523,11 @@ async function accessToken(config, { forceLogin = false, forceRefresh = false } 
   if (saved && saved.clientId !== config.clientId) saved = null;
   if (saved && !hasScopes(saved.scope, config.scopes)) {
     const missing = config.scopes.filter((scope) => !hasScopes(saved.scope, [scope]));
-    const why = missing.every((scope) => WRITE_SCOPES.includes(scope)) ? ", which the all-songs playlist needs" : "";
+    const why = missing.every((scope) => WRITE_SCOPES.includes(scope))
+      ? ", which the all-songs playlist needs"
+      : missing.every((scope) => PRIVATE_WRITE_SCOPES.includes(scope))
+        ? `, which the playlist "${config.unplayedName}" needs`
+        : "";
     console.log(`The saved Spotify login doesn't include the permission ${missing.join(", ")}${why}, so you need to log in again.`);
     saved = null;
   }
@@ -532,7 +557,7 @@ async function accessToken(config, { forceLogin = false, forceRefresh = false } 
 
 const base64url = (buffer) => buffer.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-function openBrowser(url) {
+export function openBrowser(url) {
   const [command, args] =
     process.platform === "darwin"
       ? ["open", [url]]
@@ -591,13 +616,13 @@ async function browserLogin(config) {
       res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" });
       res.end(
         ok
-          ? replyPage("Logged in", "You can close this tab. The sync carries on in the terminal.")
+          ? replyPage("Logged in", "You can close this tab. The command carries on in the terminal.")
           : replyPage("Login stopped", "Go back to the terminal to see what happened.")
       );
       clearTimeout(timer);
       server.close();
       if (error) reject(new SpotifyError(`Spotify stopped the login (${error}).`));
-      else if (!ok) reject(new SpotifyError("The login reply didn't belong to this sync. Run the sync again."));
+      else if (!ok) reject(new SpotifyError("The login reply didn't belong to this login. Run the command again."));
       else resolve(gotCode);
     });
     server.on("error", (err) => {
@@ -618,7 +643,7 @@ async function browserLogin(config) {
     });
     timer = setTimeout(() => {
       server.close();
-      reject(new Error("No login arrived within 5 minutes. Run the sync again."));
+      reject(new Error("No login arrived within 5 minutes. Run the command again."));
     }, LOGIN_TIMEOUT_MS);
   });
 
@@ -812,7 +837,7 @@ const HELP = `Fetches the meetup playlists from Spotify and writes the dataset f
   npm run sync -- --login    log in to Spotify again
   npm run sync -- --logout   forget the saved Spotify login`;
 
-function missingClientId(config) {
+export function missingClientId(config) {
   return `No Spotify Client ID yet. One-time setup:
 
   1. Open https://developer.spotify.com/dashboard and click Create app (your account needs Spotify Premium).

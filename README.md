@@ -13,6 +13,10 @@ coming up.
 The sync can also keep a playlist with every song in your Spotify account, which friends can
 save to get the new songs after each meetup.
 
+A second command, `npm run saknade`, compares the playlists you work on before the meetups
+(names starting with `+`) with the meetups, and shows the songs that haven't been played yet,
+on your computer only.
+
 ## What's in the folder
 
 | Path | What it is |
@@ -22,9 +26,11 @@ save to get the new songs after each meetup.
 | `data/musiktraffar.js` | The dataset the site shows. Written by the sync (sample data until your first sync). |
 | `scripts/sync.mjs` | The Spotify sync. |
 | `scripts/musicbrainz.mjs` | Looks up the artists' genres and countries in MusicBrainz, for the sync. |
+| `scripts/saknade.mjs` | Finds the songs on your work playlists that no meetup has played yet (see below). |
 | `scripts/demo-data.mjs` | Writes made-up sample data. |
-| `scripts/*.test.mjs` | Tests for the sync. Run them with `npm test`. |
-| `sync.config.json` | Sync settings: Client ID, redirect URI, prefix, output file, all-songs playlist, MusicBrainz contact. |
+| `scripts/*.test.mjs` | Tests for the scripts. Run them with `npm test`. |
+| `sync.config.json` | Settings for the scripts: Client ID, redirect URI, prefixes, output file, playlists, MusicBrainz contact. |
+| `local/` | What `npm run saknade` writes. Git ignores it. |
 | `assets/spotify-logo-white.svg` | Spotify's logo, shown in the footer (see below). |
 
 You need Node 20 or newer to run the sync (it was tested with Node 22).
@@ -153,6 +159,36 @@ pages.
 - To turn it off, remove `musicbrainzContact` from `sync.config.json`. The next sync then drops
   the genres and countries, and the site leaves them out.
 
+## Songs not played yet
+
+The playlists you work on before a meetup, with names starting with `+`, always hold songs
+that don't make it to the meetup. This command finds them:
+
+```
+npm run saknade
+```
+
+It reads your `+` playlists and the meetup playlists, and finds the songs on the `+` playlists
+that no meetup has played yet. It keeps the playlist **Ännu inte spelade** in your Spotify
+account up to date with those songs, and opens a page that lists them in your browser.
+
+- A song counts as played when a meetup has the same Spotify track, or the same first artist
+  and title from another release: a single instead of the album, a remaster, a radio edit. A
+  live version, a remix or an acoustic version counts as another song.
+- The page lists the songs under their artists, with the `+` playlists each one is on. Artists
+  that no meetup song credits are marked **Ny**, and a checkbox shows only them.
+- The page is `local/saknade.html`. Git ignores the `local/` folder, and the command doesn't
+  touch the dataset, so nothing from your `+` playlists goes on the site.
+- The command creates the playlist as a private playlist. It decides which songs are in it and
+  puts it back the way it wants at the next run, so a song leaves it once a meetup has played
+  it. Local files can't go in a playlist, so only the page lists them.
+- It uses the same login as the sync. The first time either of them runs after
+  `unplayedPlaylist` is set, Spotify asks you to log in again, because the command needs
+  permission to manage your private playlists. After that one login covers both.
+- `npm run saknade -- --login` logs in to Spotify again.
+- If a meetup playlist can't be read and the last sync didn't have it either, the page says so
+  and the playlist is left as it was, so no song that was played lands in it.
+
 ## Publishing on GitHub Pages
 
 1. Create a repository on GitHub and push this folder to it.
@@ -218,6 +254,11 @@ published site.
 - `musicbrainzContact`: how MusicBrainz can reach whoever runs the sync, sent with every
   request as MusicBrainz asks: a web address or an email address. Leave it out, or set it to
   `""`, to turn genres and countries off.
+- `workPrefix`: playlists whose names start with this are the ones you work on before the
+  meetups, for `npm run saknade`. Default `+`. It and `prefix` can't start the same way.
+- `unplayedPlaylist`: the name of the private playlist of songs not played yet (see above). It
+  can't start with either prefix. Leave it out, or set it to `""`, to turn the playlist off:
+  the page still works.
 
 ## Spotify's rules for showing its content
 
@@ -247,4 +288,6 @@ The site has no analytics and no cookies of its own. It saves only the visitor's
 choice in the browser. The typeface comes from Google Fonts and the album artwork from
 Spotify. Spotify's player loads from open.spotify.com only when someone presses play, and
 then Spotify's privacy policy and cookie policy apply. Genres and countries are looked up by
-the sync on your computer: visitors' browsers never contact MusicBrainz.
+the sync on your computer: visitors' browsers never contact MusicBrainz. Your work playlists
+stay on your computer too: `npm run saknade` writes only to the `local/` folder, which git
+ignores, and to the private playlist in your Spotify account.

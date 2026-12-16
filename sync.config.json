@@ -2,7 +2,9 @@
   "clientId": "c7628a57c5034a53bdbd8b9a9aaadad8",
   "redirectUri": "http://127.0.0.1:8888/callback",
   "prefix": "!",
+  "workPrefix": "+",
   "output": "data/musiktraffar.js",
   "allSongsPlaylist": "Musikträffar – alla låtar",
+  "unplayedPlaylist": "Ännu inte spelade",
   "musicbrainzContact": "https://github.com/robotswillwin/musiktraffar"
 }

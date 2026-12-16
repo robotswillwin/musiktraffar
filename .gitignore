@@ -1,5 +1,8 @@
 # The saved Spotify login. Treat it like a password.
 .spotify-token.json
 
+# What npm run saknade writes. Your work playlists stay on your computer.
+local/
+
 node_modules/
 .DS_Store

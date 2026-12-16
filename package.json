@@ -5,6 +5,7 @@
   "description": "The songs from our music meetups: a static site plus a Spotify sync you run on your own computer.",
   "scripts": {
     "sync": "node scripts/sync.mjs",
+    "saknade": "node scripts/saknade.mjs",
     "demo": "node scripts/demo-data.mjs",
     "test": "node --test scripts/*.test.mjs"
   },
