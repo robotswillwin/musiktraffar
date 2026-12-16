@@ -7,7 +7,7 @@
   "use strict";
 
   const CONFIG = Object.assign(
-    { language: "sv", appleMusicLinks: true, appleMusicStorefront: "se", spotifyLogo: "" },
+    { language: "sv", appleMusicLinks: true, appleMusicStorefront: "se", songkickLinks: true, spotifyLogo: "" },
     window.MUSIKTRAFFAR_CONFIG || {}
   );
   const DATA = window.MUSIKTRAFFAR_DATA || null;
@@ -49,6 +49,7 @@
       playList: "Spela listan",
       pauseList: "Pausa listan",
       listenOnSpotify: "Lyssna på Spotify",
+      concertsOnSongkick: "Sök konserter på Songkick",
       allSongsText: (songs) => `Alla ${songs} finns i en spellista. Spara den i Spotify så kommer nya låtar med efter varje träff.`,
       playAllSongs: "Spela alla låtar",
       pauseAllSongs: "Pausa alla låtar",
@@ -178,6 +179,7 @@
       playList: "Play the list",
       pauseList: "Pause the list",
       listenOnSpotify: "Listen on Spotify",
+      concertsOnSongkick: "Find concerts on Songkick",
       allSongsText: (songs) => `All ${songs} are in one playlist. Save it in Spotify to get the new songs after every meetup.`,
       playAllSongs: "Play all songs",
       pauseAllSongs: "Pause all songs",
@@ -412,6 +414,8 @@
 
   const storefront = /^[a-z]{2}$/i.test(CONFIG.appleMusicStorefront || "") ? CONFIG.appleMusicStorefront.toLowerCase() : "se";
   const appleSearch = (term) => `https://music.apple.com/${storefront}/search?term=${encodeURIComponent(term)}`;
+  // Songkick's artist search lists each match with its number of upcoming concerts.
+  const songkickSearch = (name) => `https://www.songkick.com/search?query=${encodeURIComponent(name)}&type=artists`;
 
   /* ---------------------------------------------------------------------- *
    * The data, indexed for the views
@@ -1081,6 +1085,7 @@
     }
     const order = [...byMeetup.keys()].sort((x, y) => y.order - x.order);
     const apple = CONFIG.appleMusicLinks ? appleSearch(a.name) : null;
+    const songkick = CONFIG.songkickLinks ? songkickSearch(a.name) : null;
     const html = `${demoBanner()}<article class="artist">
       <a class="back" href="${artistsHref}">${ICON.back}${esc(T.artistsTitle)}</a>
       <header class="page-head">
@@ -1088,10 +1093,10 @@
         <p class="meta">${esc(T.songsAt(T.songs(a.songs), T.meetupsN(a.meetupCount)))}</p>
         ${artistFacts(a)}
         ${
-          a.url || apple
+          a.url || apple || songkick
             ? `<div class="actions">${a.url ? `<a class="btn btn--ghost" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(T.listenOnSpotify)}</a>` : ""}${
                 apple ? `<a class="btn btn--ghost" href="${esc(apple)}" target="_blank" rel="noopener">Apple Music</a>` : ""
-              }</div>`
+              }${songkick ? `<a class="btn btn--ghost" href="${esc(songkick)}" target="_blank" rel="noopener">${esc(T.concertsOnSongkick)}</a>` : ""}</div>`
             : ""
         }
       </header>

@@ -12,6 +12,10 @@ window.MUSIKTRAFFAR_CONFIG = {
   // Apple Music storefront (two-letter country code) used in those links.
   appleMusicStorefront: "se",
 
+  // A link to Songkick's search on every artist page, to see if the artist has concerts
+  // coming up. Set to false to remove it.
+  songkickLinks: true,
+
   // Spotify's logo, which credits Spotify wherever its content is shown. Until the file
   // exists the page shows the word "Spotify" instead. Use the white logo (dark background).
   spotifyLogo: "assets/spotify-logo-white.svg",

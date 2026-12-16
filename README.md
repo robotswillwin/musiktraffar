@@ -7,8 +7,9 @@ friends just open the link: no login, no Spotify account needed to browse.
 
 The site has a page per meetup, an index of every artist by name or by release year, as a list
 or as album covers, statistics on the songs' genres, countries and release years, a search
-across songs, artists, albums and meetups, Spotify's player for listening, and a link to Apple
-Music for every song.
+across songs, artists, albums and meetups, Spotify's player for listening, a link to Apple
+Music for every song, and a link to Songkick on every artist page to see who has concerts
+coming up.
 The sync can also keep a playlist with every song in your Spotify account, which friends can
 save to get the new songs after each meetup.
 
@@ -17,7 +18,7 @@ save to get the new songs after each meetup.
 | Path | What it is |
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | The site. No build step, no dependencies. |
-| `config.js` | Site settings: language, Apple Music links, Spotify logo. |
+| `config.js` | Site settings: language, Apple Music and Songkick links, Spotify logo. |
 | `data/musiktraffar.js` | The dataset the site shows. Written by the sync (sample data until your first sync). |
 | `scripts/sync.mjs` | The Spotify sync. |
 | `scripts/musicbrainz.mjs` | Looks up the artists' genres and countries in MusicBrainz, for the sync. |
@@ -200,6 +201,8 @@ published site.
   the footer.
 - `appleMusicLinks`: `true` shows an Apple Music link for every song and artist.
 - `appleMusicStorefront`: the Apple Music country, for example `"se"`.
+- `songkickLinks`: `true` shows a link to Songkick's search on every artist page. The search
+  lists the artists with that name and how many concerts each has coming up.
 - `spotifyLogo`: the path to Spotify's logo.
 
 `sync.config.json` (the sync):
